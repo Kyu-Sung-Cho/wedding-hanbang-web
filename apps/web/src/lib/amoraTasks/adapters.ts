@@ -1,11 +1,13 @@
 import { assessAmoraSafetyText } from "@hanbang/shared/amora-crisis-classifier";
+import { checkAmoraGate } from "@/lib/ai/amoraGatekeeper";
 
 /**
  * 다른 갈래와 잇는 얇은 어댑터(25장 6절).
  *
- * 갈래 1(문지기), 2(앱 알림), 3(찾아보기), D-83 1단계(편지·답장)의 함수는 아직 main 에 없다.
- * 맡은 일 엔진은 이 파일의 모양만 안다. 각 갈래가 병합되면 `defaultAmoraTaskAdapters()` 안의 한 줄씩을
- * 실제 함수로 바꾼다. 시험은 이 모양에 맞춘 가짜를 넘긴다.
+ * 갈래 1(문지기, #537)은 main 에 들어와 `checkGate` 에 이었다(2026-12-02).
+ * 갈래 3(찾아보기, #535)도 main 에 있지만 돌려주는 모양이 이 파일과 달라(`hits`, 제목 null, 모델 요약 없음)
+ * 옮기는 층이 따로 필요해서 아직 잇지 않았다. 갈래 2(앱 알림)와 D-83 1단계(편지·답장)는 아직 main 에 없다.
+ * 맡은 일 엔진은 이 파일의 모양만 안다. 시험은 이 모양에 맞춘 가짜를 넘긴다.
  *
  * 계약(부모 세션이 전한 이름):
  *   문지기  checkAmoraGate({ text, surface: "amora_task_request", userId, coupleId }) → { verdict: allow|out_of_scope|blocked_risk|crisis, reply }
@@ -88,9 +90,9 @@ export interface AmoraTaskAdapters {
 }
 
 /**
- * 문지기가 오기 전의 자리. 대화 입구가 이미 위기·범위 판정을 한 말에서 카드가 나오지만, 맡은 일의 조건 글을
+ * 맡은 일 문의 바닥. 대화 입구가 이미 위기·범위 판정을 한 말에서 카드가 나오지만, 맡은 일의 조건 글을
  * 한 번 더 같은 위기 판정에 넣어 막는다. 낱말 목록을 새로 만들지 않는다(11-18 "막기만").
- * 갈래 1 이 병합되면 `checkAmoraGate` 로 바꾼다(그 함수가 위기·범위를 함께 본다).
+ * 문지기(`checkAmoraGate`)가 들어온 뒤에도 이 판정을 먼저 본다(`defaultAmoraTaskAdapters`).
  */
 export async function localAmoraTaskGate(text: string): Promise<AmoraTaskGateResult> {
   const assessment = assessAmoraSafetyText(text);
@@ -110,7 +112,13 @@ export function normalizeAmoraGateVerdict(value: unknown): AmoraTaskGateResult {
 
 export function defaultAmoraTaskAdapters(): AmoraTaskAdapters {
   return {
-    checkGate: ({ text }) => localAmoraTaskGate(text),
+    // 문지기는 바닥을 지난 글에만 더한다. 문지기는 스위치가 꺼졌거나 판정 모델이 실패하면 위기 낱말 밖의 글을
+    // allow 로 돌려주므로, 바닥 대신 쓰면 오늘 막던 안전 글(non_immediate_safety)이 풀린다. 문지기 머리말의
+    // "판정이 괜찮다고 해도 낱말 갈래를 풀지 않는다"와 같은 규칙이다.
+    checkGate: async (input) => {
+      const floor = await localAmoraTaskGate(input.text);
+      return floor.allowed ? normalizeAmoraGateVerdict(await checkAmoraGate(input)) : floor;
+    },
     // 갈래 2 병합 뒤: `sendAmoraPush` (apps/web/src/lib/amora/push/sendAmoraPush.ts) 로 바꾼다.
     sendPush: async () => ({ sent: false, reason: "unavailable" }),
     webSearch: null,
