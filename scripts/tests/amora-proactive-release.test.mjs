@@ -99,7 +99,10 @@ test('unrelated future application changes may run the static gate while runtime
   for (const changed of [[], ['apps/web/src/lib/care/carePreferences.ts'], MIGRATION_FILES.slice(1),
     [...MIGRATION_FILES, future[0]], [...MIGRATION_FILES, future[1]], [...MIGRATION_FILES, 'scripts/hall-inquiry-release.mjs'],
     [...MIGRATION_FILES, 'supabase/release-contracts/hall-inquiry-v1.json'],
-    [...MIGRATION_FILES, 'supabase/migrations/20261117090000_hall_listings_and_inquiries.sql']]) {
+    [...MIGRATION_FILES, 'supabase/migrations/20261117090000_hall_listings_and_inquiries.sql'],
+    // 바로 앞 판(맡은 일 길)의 원문이 섞인 운영 반영도 받지 않는다. 그 길은 이 길의 기준 커밋 안에 이미 있다.
+    [...MIGRATION_FILES, 'scripts/amora-tasks-release.mjs'], [...MIGRATION_FILES, 'supabase/release-contracts/amora-tasks-v1.json'],
+    [...MIGRATION_FILES, 'supabase/migrations/20261120160000_amora_tasks.sql']]) {
     assert.throws(() => validateSourceChanges(changed), /APRO_SOURCE_SCOPE_DRIFT/u, changed.join(' '));
   }
   assert.throws(() => validateSourceChanges('apps/web/src/proxy.ts'), /APRO_SOURCE_SCOPE_ARGUMENT_INVALID/u);

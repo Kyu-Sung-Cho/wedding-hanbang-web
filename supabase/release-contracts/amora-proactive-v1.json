@@ -7,7 +7,7 @@
   "runtimeEvidenceVerified": false,
   "projectRef": "slrtobkksjmxgzatjyqb",
   "systemIdentifier": "7581440907192989109",
-  "baseCommit": "98c3e1184ad6999e3aec179329bf9809ec53d5b6",
+  "baseCommit": "611fa2faf648cfb68e430d05bbe8b2bc31455f23",
   "migrations": [
     {
       "version": "20261120100000",
@@ -156,7 +156,7 @@
     },
     {
       "file": "scripts/amora-proactive-release.mjs",
-      "sha256": "3b6603fc08710a6975d4eef7f24bcc66b59018a234adb723af1d9b138b0b5c8d"
+      "sha256": "141528633ba233783fa32a5246e0a99a8193dc728219a51b135ae243f1ae994e"
     },
     {
       "file": "scripts/amora-proactive-release-catalog.mjs",
@@ -172,11 +172,11 @@
     },
     {
       "file": "scripts/amora-proactive-release-build-contract.mjs",
-      "sha256": "e1421001ce9eb3d1897a78cc7f27998cb50e18fa970ae7bad0fbae3abe739960"
+      "sha256": "1143a6b896d30a2975d075151353ea58ce5239f0b21fb8bc0a4d6a768af68c0b"
     },
     {
       "file": "supabase/release-contracts/amora-proactive-predecessor-build-inputs-v1.json",
-      "sha256": "54673cf893e87bde78b55329ffbbbd3135c8757d519f31a78fd6c5fe1223b8a7"
+      "sha256": "285fac94a954b573e59e9b55962de48d0d8fb1c18d0f59d80718d39a4b0b786b"
     }
   ]
 }

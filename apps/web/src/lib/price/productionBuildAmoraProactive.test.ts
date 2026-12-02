@@ -8,12 +8,13 @@ import { assertVendorDisclosureProductionBuild, expectedProductionAuthorizationS
   VENDOR_DISCLOSURE_EXTERNAL_AUTHORIZATION_INVALID, VENDOR_DISCLOSURE_EXTERNAL_AUTHORIZATION_NOT_IMPLEMENTED,
   VENDOR_DISCLOSURE_STATIC_CONTRACT_INVALID } from "../../../vendorDisclosureProductionBuildFence";
 
-// 아모라 먼저 챙기기 판(정확히 248개)의 운영 빌드 펜스. 웨딩홀 문의 판 시험(productionBuildHallInquiry.test.ts)과 같은 꼴이다.
+// 아모라 먼저 챙기기 판(정확히 249개)의 운영 빌드 펜스. 웨딩홀 문의 판 시험(productionBuildHallInquiry.test.ts)과 같은 꼴이다.
 const sourceRoot = resolve(import.meta.dirname, "../../../../..");
 const manifestFile = "supabase/release-contracts/amora-proactive-v1.json";
 const snapshotFile = "supabase/release-contracts/amora-proactive-predecessor-build-inputs-v1.json";
-// 이 판은 웨딩홀 문의 길과 36문항 길의 고정 원문이 그대로인지도 본다. 그래서 두 길의 매니페스트와 고정 원문도 옮긴다.
-const previousLaneManifestFiles = ["supabase/release-contracts/hall-inquiry-v1.json", "supabase/release-contracts/wedding-code36-v1.json"];
+// 이 판은 맡은 일 길·웨딩홀 문의 길·36문항 길의 고정 원문이 그대로인지도 본다. 그래서 세 길의 매니페스트와 고정 원문도 옮긴다.
+const previousLaneManifestFiles = ["supabase/release-contracts/amora-tasks-v1.json", "supabase/release-contracts/hall-inquiry-v1.json",
+  "supabase/release-contracts/wedding-code36-v1.json"];
 const markerFiles = AMORA_PROACTIVE_BUILD_MARKERS.filter((file: string) => !file.endsWith(".ts"));
 let fixtureRoot: string;
 const production = (root: string, authorization: string | undefined = expectedProductionAuthorizationSha256(root)) =>
@@ -48,9 +49,9 @@ beforeAll(() => {
 });
 afterAll(() => { if (fixtureRoot) rmSync(fixtureRoot, { recursive: true, force: true }); });
 
-// 한 번의 검사가 기준 원문 396개와 앞선 두 길의 원문을 두 번씩 읽는다. vitest 안에서는 한 번에 수 초가 걸려 전역 15초로는 모자라다.
+// 한 번의 검사가 기준 원문 400개와 앞선 세 길의 원문을 두 번씩 읽는다. vitest 안에서는 한 번에 수 초가 걸려 전역 15초로는 모자라다.
 describe("registered amora-proactive production build, separate from hosted release evidence", { timeout: 120_000 }, () => {
-  it("accepts exact248 without Git history and still requires the existing owner signature", () => {
+  it("accepts exact249 without Git history and still requires the existing owner signature", () => {
     expect(() => production(fixtureRoot)).not.toThrow();
     expect(() => assertVendorDisclosureProductionBuild({ repoRoot: fixtureRoot, environment: { VERCEL_ENV: "production" } }))
       .toThrow(VENDOR_DISCLOSURE_EXTERNAL_AUTHORIZATION_NOT_IMPLEMENTED);
@@ -61,7 +62,7 @@ describe("registered amora-proactive production build, separate from hosted rele
     withoutFiles([file], () => expect(() => production(fixtureRoot)).toThrow(VENDOR_DISCLOSURE_STATIC_CONTRACT_INVALID));
   });
 
-  it("cannot downgrade to the hall-inquiry contract by removing all new evidence while the amora-proactive app remains", () => {
+  it("cannot downgrade to the amora-tasks contract by removing all new evidence while the amora-proactive app remains", () => {
     withoutFiles(markerFiles, () => expect(() => production(fixtureRoot)).toThrow(VENDOR_DISCLOSURE_STATIC_CONTRACT_INVALID));
   });
 

@@ -1,7 +1,7 @@
 {
   "format": "amora-proactive-predecessor-snapshot-v1",
-  "baseCommit": "98c3e1184ad6999e3aec179329bf9809ec53d5b6",
-  "migrationCount": 244,
+  "baseCommit": "611fa2faf648cfb68e430d05bbe8b2bc31455f23",
+  "migrationCount": 245,
   "files": [
     {
       "file": "scripts/lib/account-deletion-audit-nullability-release-contract.mjs",
@@ -2122,6 +2122,12 @@
       "sha256": "b04f62efa2a7bf73471511cdc21a110c39b3440e4d74b13c7f03b66ef2e1f0cd"
     },
     {
+      "file": "supabase/migrations/20261120160000_amora_tasks.sql",
+      "gitBlob": "45c5b2ff6f5412f01a9ad008a0b5000b6fc9307a",
+      "bytes": 40502,
+      "sha256": "2a9f2a00d3e196090f57f7803eed8678ec0adfbb4ec7a5848aceb03bfefda6c7"
+    },
+    {
       "file": "supabase/release-contracts/account-deletion-audit-nullability-v1.json",
       "gitBlob": "17d63aecc7b97b0481784fbc759bf685909afed7",
       "bytes": 1843,
@@ -2234,6 +2240,24 @@
       "gitBlob": "eac2ea12a0df926413f3f9aa8bb91819ae0b651a",
       "bytes": 4006,
       "sha256": "01ab4685c5830caa67c7e3b2a4f50767ff9bd09576608e2e3db9140169fdfe14"
+    },
+    {
+      "file": "supabase/release-contracts/amora-tasks-pg-catalog-v1.json",
+      "gitBlob": "642f00759c467e3b355d5887e2301561d98c58aa",
+      "bytes": 78931,
+      "sha256": "c78964de912fbed7413634ab8db93f3d7e92b44b35c117a3b3588bc3a427dd6e"
+    },
+    {
+      "file": "supabase/release-contracts/amora-tasks-predecessor-build-inputs-v1.json",
+      "gitBlob": "380f66f10b9ff7d179b9a4c1f1db7b1c7884cfc4",
+      "bytes": 102903,
+      "sha256": "9f5bd496486131a1374cb1b4f2aed779662703b672840dcf4fda2d7d5bcc3046"
+    },
+    {
+      "file": "supabase/release-contracts/amora-tasks-v1.json",
+      "gitBlob": "9398019dfcadce7bd72a30762cb055d519efbc57",
+      "bytes": 2966,
+      "sha256": "6e1724ece9ac0b77c22bf26cfff12760785e05bb5ce61a8aebad3a654b434728"
     },
     {
       "file": "supabase/release-contracts/chat-feedback-nullability-v1.json",
