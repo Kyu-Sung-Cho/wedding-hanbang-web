@@ -143,6 +143,7 @@ import {
 import { selectAmoraTrustedHistoryRows } from "@/lib/ai/amoraTrustedHistory";
 import { appendAmoraToolResultHistory, appendAmoraBoundedToolResultHistory } from "@/lib/ai/amoraToolResultHistory";
 import { isMutatingTool } from "@/lib/ai/mutationTools";
+import { selectAmoraTaskChatTools } from "@/lib/amoraTasks/taskChatTool";
 import { isPlaceSearchConfigured } from "@/lib/ai/tools/placeSearchTools";
 import { AMORA_WEB_LOOKUP_TOOLS } from "@/lib/ai/tools/webLookupTools";
 import {
@@ -3870,6 +3871,10 @@ export async function POST(request: Request) {
     durable: !isDemo && isDurableUserMessageBound, scope: questionScope,
   });
   const personalConversationToolNames = new Set(personalConversationTools.map(tool => tool.name));
+  // 맡은 일 시작 카드(D-84). 카드만 만들고 시작은 사람이 누른다. 공유 대화의 W0 에서만 준다.
+  const taskOfferTools = filterAmoraToolsByQuestionScope(selectAmoraTaskChatTools({
+    visibility, requestKind, durable: !isDemo && isDurableUserMessageBound, isDemo,
+  }), questionScope);
   // 찾아보기(D-85). 스위치가 꺼졌거나 W0 저장 대화가 아니면 빈 계획이다(`webLookupTurn.ts`).
   const webLookupTurn = planAmoraWebLookupTurn({
     tools: AMORA_WEB_LOOKUP_TOOLS, questionScope: questionScope.scope, requestKind, isDemo,
@@ -3882,13 +3887,13 @@ export async function POST(request: Request) {
   const availableTools = [...filterAmoraToolsByQuestionScope(
     runnableTools.filter((tool) => !isMutatingTool(tool.name)),
     questionScope,
-  ), ...personalConversationTools, ...webLookupTurn.tools];
+  ), ...personalConversationTools, ...webLookupTurn.tools, ...taskOfferTools];
   const availableToolNameSet = new Set(
     availableTools.map((tool) => tool.name),
   );
   const questionScopeToolNameCeiling = new Set(
     [...filterAmoraToolsByQuestionScope(BETA_SAFE_TOOLS, questionScope)
-      .map((tool) => tool.name), ...personalConversationToolNames, ...webLookupTurn.toolNames],
+      .map((tool) => tool.name), ...personalConversationToolNames, ...webLookupTurn.toolNames, ...taskOfferTools.map((tool) => tool.name)],
   );
   const pendingProposalTools =
     !isDemo
@@ -5453,6 +5458,8 @@ export async function POST(request: Request) {
             "search_vendors", "recommend_vendors", "get_vendor_detail",
             "get_available_slots", "create_booking", "cancel_booking", "search_nearby_places",
             "analyze_quote", "simulate_guest_guarantee", "search_web", "read_page",
+            // 맡은 일 시작 카드(웹·앱 모두 그린다).
+            "offer_amora_task",
           ] as const;
           const declaredRenderedTools = request.headers
             .get("x-hanbang-rendered-tools")
