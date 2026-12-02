@@ -26,6 +26,7 @@ import { PROFILE_WEDDING_ROLES_CONTRACT_FILE } from "../../scripts/lib/profile-w
 import { CHAT_FEEDBACK_CONTRACT_FILE } from "../../scripts/lib/chat-feedback-nullability-release-contract.mjs";
 import { WEDDING_CODE36_BUILD_MARKERS, validateWeddingCode36ProductionBuildContract } from "../../scripts/wedding-code36-release-build-contract.mjs";
 import { HALL_INQUIRY_BUILD_MARKERS, validateHallInquiryProductionBuildContract } from "../../scripts/hall-inquiry-release-build-contract.mjs";
+import { AMORA_TASKS_BUILD_MARKERS, validateAmoraTasksProductionBuildContract } from "../../scripts/amora-tasks-release-build-contract.mjs";
 import { AMORA_PROACTIVE_BUILD_MARKERS, validateAmoraProactiveProductionBuildContract } from "../../scripts/amora-proactive-release-build-contract.mjs";
 
 export const VENDOR_DISCLOSURE_STATIC_CONTRACT_INVALID =
@@ -72,9 +73,11 @@ function blocked(code: string, message: string): never {
  * writer-retirement successor uses its independent strict242 static validator;
  * the registered 36-question successor verifies its exact243 source separately,
  * the registered hall-inquiry successor (2026-11-18) verifies its exact244 source
- * on top of the unchanged 36-question pins, and the registered amora-proactive successor
- * (2026-11-20) verifies its exact248 source on top of the unchanged hall-inquiry and
- * 36-question pins. A failed newest contract never falls back. Static success is not DB release
+ * on top of the unchanged 36-question pins, the registered amora-tasks successor
+ * (2026-11-20) verifies its exact245 source on top of the unchanged hall-inquiry and
+ * 36-question pins, and the registered amora-proactive successor (2026-11-20) verifies its
+ * exact249 source on top of the unchanged amora-tasks, hall-inquiry and 36-question pins.
+ * A failed newest contract never falls back. Static success is not DB release
  * authorization. The existing owner manifest hash and paused controller-ready
  * policy below remain unchanged.
  */
@@ -96,9 +99,12 @@ export function assertVendorDisclosureProductionBuild({
     ) || existsSync(join(repoRoot, STATIC_PREDECESSOR_PIN.file));
     const weddingCode36Registered = WEDDING_CODE36_BUILD_MARKERS.some((file: string) => existsSync(join(repoRoot, file)));
     const hallInquiryRegistered = HALL_INQUIRY_BUILD_MARKERS.some((file: string) => existsSync(join(repoRoot, file)));
+    const amoraTasksRegistered = AMORA_TASKS_BUILD_MARKERS.some((file: string) => existsSync(join(repoRoot, file)));
     const amoraProactiveRegistered = AMORA_PROACTIVE_BUILD_MARKERS.some((file: string) => existsSync(join(repoRoot, file)));
     releaseContract = amoraProactiveRegistered
       ? validateAmoraProactiveProductionBuildContract({ repoRoot })
+      : amoraTasksRegistered
+      ? validateAmoraTasksProductionBuildContract({ repoRoot })
       : hallInquiryRegistered
       ? validateHallInquiryProductionBuildContract({ repoRoot })
       : weddingCode36Registered

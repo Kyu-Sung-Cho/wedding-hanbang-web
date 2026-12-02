@@ -21,6 +21,8 @@ export const WEDDING_APP_ROUTES = [
   // 2026-11-17 파운더 디자인 아티팩트의 준비 순서·웨딩홀 비교(편지·상담 확정은 그 아래 주소).
   "journey",
   "halls",
+  // 아모라가 맡은 일의 결과 화면(`amora-tasks/[id]`). 홈 카드와 대화 카드의 진행 보기가 연다.
+  "amora-tasks",
   "saved",
   "budget",
   "checklist",
@@ -36,4 +38,7 @@ export const WEDDING_APP_ROUTES = [
   // 목록에 넣는 이유는 앱 안에서 `/wedding/manners`로 링크하기 위해서다 —
   // 리라이트가 없으면 사이드바·주차 카드의 링크가 그대로 404가 된다.
   "manners",
+  // 견적 확인 도구도 예절 안내처럼 `src/app/quote-check`(라우트 그룹 밖)에 있고 로그인이 필요 없다.
+  // 2026-11-22 커뮤니티를 닫으면서 커뮤니티 묶음(`/wedding/community/quote-check`)에서 옮겼다.
+  "quote-check",
 ] as const;
