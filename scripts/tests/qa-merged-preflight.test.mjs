@@ -197,7 +197,7 @@ test("공유 QA 목록은 CI와 같은 현재 아모라 먼저 챙기기 정적 
   });
   assert.equal(result.error, undefined);
   assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
-  assert.match(result.stdout, /AMORA_PROACTIVE_LOCAL_VERIFIED: migrations=248; predecessor_files=\d+; remote_writes=false; deployment_authorized=false/);
+  assert.match(result.stdout, /AMORA_PROACTIVE_LOCAL_VERIFIED: migrations=249; predecessor_files=\d+; remote_writes=false; deployment_authorized=false/);
 });
 
 /** 저장소 수준 검사를 빼먹으면 배포 펜스·인계 계약·훅 배선이 검사되지 않는다. */

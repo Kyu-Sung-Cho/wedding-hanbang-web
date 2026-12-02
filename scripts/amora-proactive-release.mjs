@@ -12,12 +12,14 @@ import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:p
 import { fileURLToPath } from 'node:url';
 import { assertStaticScope, buildMutationSql, buildObservationSql, EXISTING_TABLE_CHANGES, FUNCTIONS, MIGRATIONS,
   PRE_EXISTING_FUNCTIONS, PROJECT_REF, RENAMED_FUNCTIONS, SYSTEM_IDENTIFIER, TABLES, unwrapMigration } from './amora-proactive-release-catalog.mjs';
+import { loadPlan as loadAmoraTasksPlan } from './amora-tasks-release.mjs';
 import { loadPlan as loadHallInquiryPlan } from './hall-inquiry-release.mjs';
 import { loadPlan as loadWeddingCode36Plan } from './wedding-code36-release.mjs';
 
 export const RELEASE = 'amora-proactive-20261120';
-// 이 길이 올라선 운영 main. 이 커밋의 supabase/migrations·release-contracts·scripts/lib 원문을 그대로 보존한다.
-export const BASE_COMMIT = '98c3e1184ad6999e3aec179329bf9809ec53d5b6';
+// 이 길이 올라선 운영 main(2026-12-02, 맡은 일 #533 병합 커밋). 이 커밋의 supabase/migrations·release-contracts·scripts/lib
+// 원문을 그대로 보존한다. 맡은 일 길(amora-tasks-20261120)의 SQL·매니페스트·고정 JSON 도 이 기준 안에 든다.
+export const BASE_COMMIT = '611fa2faf648cfb68e430d05bbe8b2bc31455f23';
 export const MANIFEST = 'supabase/release-contracts/amora-proactive-v1.json';
 export const MIGRATION_FILES = Object.freeze(MIGRATIONS.map(m => m.file));
 export const FIXTURE = 'supabase/release-contracts/amora-proactive-pg-catalog-v1.json';
@@ -204,14 +206,16 @@ export function assertSource(repoRoot, expectedCommit, { staticOnly = false } = 
   // 이름 바꾸기 감지를 끈다. 켜 두면 기존 파일을 범위 안 경로로 옮긴 변경이 새 경로 하나로만 보인다.
   const changed = git(['diff', '--name-only', '--no-renames', BASE_COMMIT, expectedCommit]).split(/\r?\n/u).filter(Boolean);
   validateSourceChanges(changed, { staticOnly });
-  // 운영 반영 때도 CI 의 정적 검사(기준 원문 보존·정확한 마이그레이션 묶음·앞선 두 길 원문)를 다시 본다.
+  // 운영 반영 때도 CI 의 정적 검사(기준 원문 보존·정확한 마이그레이션 묶음·앞선 세 길 원문)를 다시 본다.
   if (!staticOnly) assertPredecessorPins(repoRoot);
 }
 
 // 기준 커밋의 모든 기존 마이그레이션·릴리스 계약·scripts/lib 원문을 보존하고, 새 SQL 은 이 넷뿐인지 본다.
-// 웨딩홀 문의 길과 36문항 길의 고정 원문(실행기·catalog·빌드 계약 포함)도 그대로인지 그 길의 loadPlan 으로 함께 본다.
+// 맡은 일 길·웨딩홀 문의 길·36문항 길의 고정 원문(실행기·catalog·빌드 계약 포함)도 그대로인지 각 길의 loadPlan 으로 함께 본다.
+// 세 길의 실행기는 scripts/ 바로 아래에 있어 기준 스냅숏 밖이다.
 export function assertPredecessorPins(repoRoot) {
-  try { loadHallInquiryPlan(repoRoot); loadWeddingCode36Plan(repoRoot); } catch { fail('APRO_PREDECESSOR_LANE_INVALID'); }
+  try { loadAmoraTasksPlan(repoRoot); loadHallInquiryPlan(repoRoot); loadWeddingCode36Plan(repoRoot); }
+  catch { fail('APRO_PREDECESSOR_LANE_INVALID'); }
   const git = gitRunner(repoRoot, 30_000);
   const old = git(['ls-tree', '-r', BASE_COMMIT, '--', 'supabase/migrations', 'supabase/release-contracts', 'scripts/lib'])
     .split(/\r?\n/u).filter(Boolean).map(line => {

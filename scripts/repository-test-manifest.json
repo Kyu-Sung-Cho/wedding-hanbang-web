@@ -158,6 +158,8 @@
       "./scripts/tests/wedding-code36-release-build-contract.test.mjs",
       "./scripts/tests/hall-inquiry-release.test.mjs",
       "./scripts/tests/hall-inquiry-release-build-contract.test.mjs",
+      "./scripts/tests/amora-tasks-release.test.mjs",
+      "./scripts/tests/amora-tasks-release-build-contract.test.mjs",
       "./scripts/tests/amora-proactive-release.test.mjs",
       "./scripts/tests/amora-proactive-release-build-contract.test.mjs"
     ],
@@ -273,6 +275,8 @@
       "./scripts/tests/wedding-code36-release-build-contract.test.mjs",
       "./scripts/tests/hall-inquiry-release.test.mjs",
       "./scripts/tests/hall-inquiry-release-build-contract.test.mjs",
+      "./scripts/tests/amora-tasks-release.test.mjs",
+      "./scripts/tests/amora-tasks-release-build-contract.test.mjs",
       "./scripts/tests/amora-proactive-release.test.mjs",
       "./scripts/tests/amora-proactive-release-build-contract.test.mjs"
     ]

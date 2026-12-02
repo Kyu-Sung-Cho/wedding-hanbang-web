@@ -44,7 +44,7 @@ test('the actual CI local-fence command selects the pinned non-deploy amora-proa
     cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000,
   });
   assert.equal(result.status, 0, output(result));
-  assert.match(output(result), /AMORA_PROACTIVE_LOCAL_VERIFIED: migrations=248; predecessor_files=\d+; remote_writes=false; deployment_authorized=false/);
+  assert.match(output(result), /AMORA_PROACTIVE_LOCAL_VERIFIED: migrations=249; predecessor_files=\d+; remote_writes=false; deployment_authorized=false/);
 });
 
 test('explicit static mode rejects remote, duplicate and unknown arguments before any legacy flow', async t => {

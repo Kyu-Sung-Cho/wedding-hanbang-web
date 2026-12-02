@@ -1,5 +1,6 @@
 // 아모라 먼저 챙기기 배포 길의 운영 빌드 정적 계약 시험. 웨딩홀 문의 길의 계약 시험(hall-inquiry-release-build-contract.test.mjs)을
-// 그대로 옮기고, 이 판에만 있는 것(SQL 넷, 웨딩홀 문의·36문항 두 길 고정 원문 보존, 표식이 빠져도 예전 판으로 내려가지 않음)을 더했다.
+// 그대로 옮기고, 이 판에만 있는 것(SQL 넷, 맡은 일·웨딩홀 문의·36문항 세 길 고정 원문 보존, 표식이 빠져도 예전 판으로 내려가지 않음)을
+// 더했다. 2026-12-02 맡은 일 길(정확히 245개) 위로 다시 쌓았다.
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createHash } from 'node:crypto';
@@ -13,8 +14,9 @@ import { BASE_COMMIT, FIXTURE, MANIFEST, MIGRATION_FILES, PINNED_FILES, PREDECES
 import { prepareManifest } from '../amora-proactive-release-prepare.mjs';
 import { AMORA_PROACTIVE_BUILD_MARKERS, AMORA_PROACTIVE_PREDECESSOR_SNAPSHOT_SHA256,
   validateAmoraProactiveProductionBuildContract } from '../amora-proactive-release-build-contract.mjs';
+import { loadPlan as loadAmoraTasksPlan, MANIFEST as ATK_MANIFEST, PINNED_FILES as ATK_PINNED_FILES } from '../amora-tasks-release.mjs';
+import { validateAmoraTasksProductionBuildContract } from '../amora-tasks-release-build-contract.mjs';
 import { loadPlan as loadHallInquiryPlan, MANIFEST as HIQ_MANIFEST, PINNED_FILES as HIQ_PINNED_FILES } from '../hall-inquiry-release.mjs';
-import { validateHallInquiryProductionBuildContract } from '../hall-inquiry-release-build-contract.mjs';
 import { loadPlan as loadWeddingCode36Plan, MANIFEST as WC36_MANIFEST, PINNED_FILES as WC36_PINNED_FILES } from '../wedding-code36-release.mjs';
 
 const sourceRoot=resolve(fileURLToPath(new URL('../..',import.meta.url)));
@@ -24,15 +26,15 @@ const inSnapshot=new Set(snapshot.files.map(pin=>pin.file));
 const vendorFiles=[];
 let vendor='supabase/release-manifests/vendor-disclosure-v2-20260718.json';
 while(vendor){vendorFiles.push(vendor);vendor=JSON.parse(readFileSync(join(sourceRoot,vendor),'utf8')).predecessorManifest?.file;}
-const OWNER='amora-proactive-static248-only-no-operating-provenance';
-const previousLaneFiles=[...HIQ_PINNED_FILES,HIQ_MANIFEST,...WC36_PINNED_FILES,WC36_MANIFEST];
+const OWNER='amora-proactive-static249-only-no-operating-provenance';
+const previousLaneFiles=[...ATK_PINNED_FILES,ATK_MANIFEST,...HIQ_PINNED_FILES,HIQ_MANIFEST,...WC36_PINNED_FILES,WC36_MANIFEST];
 const fixtures=[];
 // 기본은 옮긴 원문으로 매니페스트를 다시 핀한다(지금 원문과 바이트까지 같다). 그래야 계약 코드를 바꾼 변형이
 // "매니페스트 hash 불일치" 한 가지 이유로만 빨개지지 않고 각 검사 자체로 잡힌다. 커밋된 매니페스트는 첫 시험이 그대로 본다.
 function fixture({committedManifest=false}={}){
-  const parent=realpathSync(tmpdir()),root=mkdtempSync(join(parent,'apro-static248-'));
+  const parent=realpathSync(tmpdir()),root=mkdtempSync(join(parent,'apro-static249-'));
   writeFileSync(join(root,'.owner'),OWNER,{flag:'wx'});
-  // 웨딩홀 문의·36문항 길의 고정 원문도 옮긴다. 이 계약은 두 길의 loadPlan 이 그대로 통과하는지도 본다.
+  // 맡은 일·웨딩홀 문의·36문항 길의 고정 원문도 옮긴다. 이 계약은 세 길의 loadPlan 이 그대로 통과하는지도 본다.
   for(const file of new Set([...snapshot.files.map(pin=>pin.file),...vendorFiles,...PINNED_FILES,MANIFEST,...previousLaneFiles])){
     const target=join(root,file);mkdirSync(dirname(target),{recursive:true});
     // Independent bytes, never hardlinks or a filtered view of the actual checkout.
@@ -49,13 +51,14 @@ after(()=>{for(const f of fixtures)f.close();});
 const validate=f=>validateAmoraProactiveProductionBuildContract({repoRoot:f.root});
 const append=(f,file,text='\n')=>writeFileSync(join(f.root,file),Buffer.concat([readFileSync(join(f.root,file)),Buffer.from(text)]));
 
-test('Git-free exact248 with the fixed396 input snapshot admits only a static build contract',()=>{
+test('Git-free exact249 with the fixed400 input snapshot admits only a static build contract',()=>{
   const f=fixture({committedManifest:true});assert.equal(existsSync(join(f.root,'.git')),false);
   const result=validate(f);
-  assert.equal(result.migrationCount,248);assert.equal(result.preservedPredecessorFiles,396);
+  assert.equal(result.migrationCount,249);assert.equal(result.preservedPredecessorFiles,400);
   assert.equal(result.baseCommit,BASE_COMMIT);assert.equal(result.vendorManifestCount,3);
-  assert.equal(result.scope,'exact248-and-fixed-blocked-vendor-manifest-not-operational-authorization');
-  assert.equal(result.previousLaneSqlSha256,loadHallInquiryPlan(f.root).sqlSha256);
+  assert.equal(result.scope,'exact249-and-fixed-blocked-vendor-manifest-not-operational-authorization');
+  assert.equal(result.previousLaneSqlSha256,loadAmoraTasksPlan(f.root).sqlSha256);
+  assert.equal(result.hallInquirySqlSha256,loadHallInquiryPlan(f.root).sqlSha256);
   assert.equal(result.weddingCode36SqlSha256,loadWeddingCode36Plan(f.root).sqlSha256);
   for(const key of ['controllerReady','releaseAuthorized','runtimeEvidenceVerified','sourceCiVerified','remoteWritesPerformed'])assert.equal(result[key],false);
   assert.equal(result.deploymentBlocked,true);assert.equal(result.controllerManifest,null);assert.ok(Object.isFrozen(result));
@@ -138,6 +141,14 @@ test('the hall-inquiry SQL and release contracts are pinned by this snapshot, no
     const f=fixture();append(f,file);assert.throws(()=>validate(f),/APRO_BUILD_PREDECESSOR_PIN_CHANGED/u,file);
   }
 });
+// 2026-12-02 기준을 맡은 일 병합 커밋으로 옮겨서, 맡은 일 SQL·매니페스트·catalog·스냅숏도 이 길의 기준 스냅숏 안에 든다.
+test('the amora-tasks SQL and release contracts are pinned by this snapshot, not only by the previous lane',()=>{
+  for(const file of ['supabase/migrations/20261120160000_amora_tasks.sql',ATK_MANIFEST,
+    'supabase/release-contracts/amora-tasks-pg-catalog-v1.json','supabase/release-contracts/amora-tasks-predecessor-build-inputs-v1.json']){
+    assert.ok(inSnapshot.has(file),file);
+    const f=fixture();append(f,file);assert.throws(()=>validate(f),/APRO_BUILD_PREDECESSOR_PIN_CHANGED/u,file);
+  }
+});
 for(const file of ['20990101000000_unreviewed.sql','20200101000000_unreviewed.sql','unexpected.SQL']){
   test(`additional SQL is rejected without filtering: ${file}`,()=>{
     const f=fixture();writeFileSync(join(f.root,'supabase/migrations',file),'SELECT 1;\n',{flag:'wx'});
@@ -157,13 +168,15 @@ for(const file of vendorFiles){
     assert.throws(()=>validate(f),/APRO_BUILD_VENDOR_PIN_CHANGED/u);
   });
 }
-// 앞선 두 길의 실행기·catalog·준비·빌드 계약은 기준 스냅숏 밖에 있다. 그 원문은 그 길의 loadPlan 으로만 지켜진다.
+// 앞선 세 길의 실행기·catalog·준비·빌드 계약은 기준 스냅숏 밖에 있다. 그 원문은 그 길의 loadPlan 으로만 지켜진다.
 test('the previous-lane scripts are outside the predecessor snapshot, so only the previous-lane check guards them',()=>{
-  assert.deepEqual(previousLaneFiles.filter(file=>!inSnapshot.has(file)).sort(),['scripts/hall-inquiry-release-build-contract.mjs',
+  assert.deepEqual(previousLaneFiles.filter(file=>!inSnapshot.has(file)).sort(),['scripts/amora-tasks-release-build-contract.mjs',
+    'scripts/amora-tasks-release-catalog.mjs','scripts/amora-tasks-release-fixture.mjs','scripts/amora-tasks-release-prepare.mjs',
+    'scripts/amora-tasks-release.mjs','scripts/hall-inquiry-release-build-contract.mjs',
     'scripts/hall-inquiry-release-catalog.mjs','scripts/hall-inquiry-release-fixture.mjs','scripts/hall-inquiry-release-prepare.mjs',
     'scripts/hall-inquiry-release.mjs','scripts/wedding-code36-release-build-contract.mjs','scripts/wedding-code36-release-catalog.mjs',
     'scripts/wedding-code36-release-prepare.mjs','scripts/wedding-code36-release.mjs']);
-  assert.ok(inSnapshot.has(HIQ_MANIFEST));assert.ok(inSnapshot.has(WC36_MANIFEST));
+  assert.ok(inSnapshot.has(ATK_MANIFEST));assert.ok(inSnapshot.has(HIQ_MANIFEST));assert.ok(inSnapshot.has(WC36_MANIFEST));
 });
 for(const file of new Set(previousLaneFiles)){
   const code=inSnapshot.has(file)?'APRO_BUILD_PREDECESSOR_PIN_CHANGED':'APRO_BUILD_PREVIOUS_LANE_CHANGED';
@@ -173,17 +186,17 @@ for(const file of new Set(previousLaneFiles)){
     if(!inSnapshot.has(file)){unlinkSync(join(f.root,file));assert.throws(()=>validate(f),/APRO_BUILD_PREVIOUS_LANE_CHANGED/u);}
   });
 }
-test('never falls back: with an amora-proactive marker missing the new contract still refuses, though the hall lane alone would pass',()=>{
+test('never falls back: with an amora-proactive marker missing the new contract still refuses, though the amora-tasks lane alone would pass',()=>{
   for(const marker of AMORA_PROACTIVE_BUILD_MARKERS.filter(file=>!file.endsWith('.ts'))){
     const f=fixture();unlinkSync(join(f.root,marker));assert.throws(()=>validate(f),marker);
   }
-  // 새 SQL 넷을 빼면 정확히 244개가 되어 웨딩홀 문의 계약은 통과한다. 그래서 내려가는 길이 있으면 안 된다.
+  // 새 SQL 넷을 빼면 정확히 245개가 되어 맡은 일 계약은 통과한다. 그래서 내려가는 길이 있으면 안 된다.
   const f=fixture();for(const file of MIGRATION_FILES)unlinkSync(join(f.root,file));
-  assert.doesNotThrow(()=>validateHallInquiryProductionBuildContract({repoRoot:f.root}));
+  assert.doesNotThrow(()=>validateAmoraTasksProductionBuildContract({repoRoot:f.root}));
   assert.throws(()=>validate(f));
 });
 test('options cannot supply a fake source, identity, migration count or authorization',()=>{
-  for(const options of [undefined,{},[],{repoRoot:'.'},{repoRoot:sourceRoot,authorization:'anything'},{repoRoot:sourceRoot,migrationCount:248}]){
+  for(const options of [undefined,{},[],{repoRoot:'.'},{repoRoot:sourceRoot,authorization:'anything'},{repoRoot:sourceRoot,migrationCount:249}]){
     assert.throws(()=>validateAmoraProactiveProductionBuildContract(options),/APRO_BUILD_OPTIONS_INVALID/u);
   }
 });
