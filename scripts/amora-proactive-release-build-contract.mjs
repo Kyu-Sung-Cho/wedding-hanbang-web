@@ -20,9 +20,10 @@ export const AMORA_PROACTIVE_PREDECESSOR_SNAPSHOT_SHA256 = '285fac94a954b573e59e
 // 파일 이름 순서(20261120100000·110000·120000·130000)다.
 const REVIEWED_SQL_SHA256S = Object.freeze(['3257cb29b451fcbd64377229f377e4a8f2b4fa50587fb638b6799273d7295d0c',
   'c3189e7609bf20e6e6eb55a37343dd791f22cf980fda1e381dc58a3768c310e0',
-  'bceee237d22dde37e6d01c96bd1639f1c89ce80fe3c3321b30a506dc94e8eddd',
+  'a0ebed4ea1bf66ecf4b2ba8759f994d12a6e8214cc23ac638ea64c0de1c0878c',
   '1806e75adf2bf316ccc9fa1a6cd058773160eed84fcd283f451c8e6ac02dd6ce']);
-const REVIEWED_CATALOG_SHA256 = '3604f9abd77ffd34193e7582050e20cfbf62cd0d083d954e9d07392fb6c3fd6f';
+// 2026-12-03: 120000 이 kind·presentation 짝 검사를 스스로 만들고, 적용 전 모양을 운영 모양(150000 효과 없음)으로 고쳤다.
+const REVIEWED_CATALOG_SHA256 = 'be2d50e5c340d66f59927641f5c2ddef650939b36d4fc2d536a1ec20bc4efca3';
 const PREDECESSOR_FILES = 400;
 const PREDECESSOR_MIGRATIONS = 245;
 const VENDOR_MANIFEST = 'supabase/release-manifests/vendor-disclosure-v2-20260718.json';

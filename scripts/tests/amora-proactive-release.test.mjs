@@ -15,7 +15,8 @@ import { aggregate, buildMutationSql, buildObservationSql, classifyStatement, EX
   missingPrerequisitesSql, PRE_EXISTING_FUNCTIONS, preservedCatalogSql, PREREQUISITES, PROJECT_REF, REVIEWED_STATEMENTS,
   splitStatements, statementDigest, SYSTEM_IDENTIFIER, TABLES, targetCatalogSql, targetIdentitySql, topLevelStatements,
   unwrapMigration } from '../amora-proactive-release-catalog.mjs';
-import { buildFixture, openPglite, preparePrerequisites, PRIOR_MIGRATIONS, readTargetCatalog, serializeFixture } from '../amora-proactive-release-fixture.mjs';
+import { buildFixture, NORMAL_CHAIN_PRIOR_MIGRATIONS, openPglite, preparePrerequisites, readTargetCatalog,
+  serializeFixture } from '../amora-proactive-release-fixture.mjs';
 import { prepareManifest } from '../amora-proactive-release-prepare.mjs';
 import { createProfileRoleNativeDatabase, nativeProfileRoleAvailable } from './fixtures/profile-role-native-database.mjs';
 
@@ -245,7 +246,13 @@ test('the reviewed special and existing-table statements are exactly the listed 
     'DROP TRIGGER IF EXISTS trg_prevent_direct_amora_care_consent_change ON public.profiles',
     'DROP TRIGGER IF EXISTS trg_prevent_direct_amora_care_consent_change ON public.profiles']);
   assert.equal(found.flatMap(f => f.special).filter(raw => raw.startsWith('DO $postconditions$')).length, 4);
-  assert.deepEqual(found.map(f => f.existing.length), [9, 5, 3, 0]);
+  assert.deepEqual(found.map(f => f.existing.length), [9, 5, 6, 0]);
+  // 120000 의 짝 검사 세 문장은 20260802150000 의 세 문장과 글자까지 같다(운영에는 그 짝 검사만 없었다, 2026-12-03).
+  const pairStatements = sql => splitStatements(unwrapMigration(sql)).map(s => s.raw)
+    .filter(raw => raw.startsWith('ALTER TABLE') && raw.includes('amora_today_one_signals_kind_presentation_check'));
+  const budget = readFileSync(resolve(sourceRoot, 'supabase/migrations/20260802150000_amora_today_one_budget_guardrails.sql'), 'utf8');
+  assert.deepEqual(pairStatements(realSqls[2]), pairStatements(budget));
+  assert.equal(pairStatements(realSqls[2]).length, 3);
 });
 
 test('a repinned catalog fixture cannot open new objects to anon or PUBLIC, widen existing-table parts or alter a moved body', () => {
@@ -310,7 +317,7 @@ test('source or preflight identity failure blocks before any mutation', async ()
     await assert.rejects(runRelease({ ...h2.options, argv: argv('apply') }), /APRO_OBSERVATION_INVALID/u);
     assert.equal(h2.records.at(-1).status, 'blocked-before-mutation');
     const h3 = harness(repo, { query: async () => [{ observation: { ...observation(loadPlan(repo.dir)),
-      missingPrerequisites: ['constraint:public.amora_today_one_signals.amora_today_one_signals_kind_presentation_check'] } }] });
+      missingPrerequisites: ['constraint:public.profiles.profiles_care_consent_state_valid'] } }] });
     await assert.rejects(runRelease({ ...h3.options, argv: argv('apply') }), /APRO_PREREQUISITE_MISSING/u);
     assert.equal(h3.records.at(-1).status, 'blocked-before-mutation'); assert.equal(h3.records.at(-1).code, 'APRO_PREREQUISITE_MISSING');
   } finally { repo.close(); }
@@ -539,7 +546,7 @@ test('unwrapMigration accepts each real file and rejects any nested transaction 
 const TRANSACTION_HEAD = /^(?:BEGIN|COMMIT|ROLLBACK|END|ABORT|START|SAVEPOINT|RELEASE|PREPARE|SET\s+(?:SESSION\s+)?TRANSACTION|SET\s+SESSION)\b/iu;
 test('the real bodies split into reviewed statement kinds and none of them is transaction control', () => {
   const counts = realSqls.map(sql => topLevelStatements(unwrapMigration(sql)).length);
-  assert.deepEqual(counts, [41, 60, 11, 40]);
+  assert.deepEqual(counts, [41, 60, 14, 40]);
   const heads = new Set(realSqls.flatMap(sql => topLevelStatements(unwrapMigration(sql)).map(statement => statement.split(/\s+/u)[0].toUpperCase())));
   assert.deepEqual([...heads].sort(), ['ALTER', 'COMMENT', 'CREATE', 'DO', 'DROP', 'GRANT', 'REVOKE', 'SET', 'UPDATE']);
   assert.deepEqual(realSqls.flatMap(sql => topLevelStatements(unwrapMigration(sql))).filter(statement => TRANSACTION_HEAD.test(statement)), []);
@@ -604,7 +611,7 @@ test('on PGlite the real SQL leaves the preserved digest unchanged and every unl
       ['the comment of an unlisted profiles column', "COMMENT ON COLUMN public.profiles.name IS 'changed';"],
       ['the comment of the profiles table', "COMMENT ON TABLE public.profiles IS 'changed';"],
       ['a default on an existing profiles column', 'ALTER TABLE public.profiles ALTER COLUMN care_notifications_enabled SET DEFAULT true;'],
-      ['the other TodayOne CHECK', 'ALTER TABLE public.amora_today_one_signals DROP CONSTRAINT amora_today_one_signals_kind_presentation_check;'],
+      ['an unlisted TodayOne CHECK', 'ALTER TABLE public.amora_today_one_signals DROP CONSTRAINT amora_today_one_signals_presentation_check;'],
       ['a column comment on TodayOne signals', "COMMENT ON COLUMN public.amora_today_one_signals.kind IS 'changed';"],
       ['a policy on public.couples', 'CREATE POLICY apro_extra_read ON public.couples FOR SELECT TO authenticated USING (true);'],
       ['the owner of an existing function', 'ALTER FUNCTION public.amora_care_delivery_clock() OWNER TO service_role;'],
@@ -616,6 +623,10 @@ test('on PGlite the real SQL leaves the preserved digest unchanged and every unl
       ['an unlisted public function', 'CREATE FUNCTION public.amora_care_extra() RETURNS integer LANGUAGE sql AS $f$ SELECT 1 $f$;'],
       ['a new view', 'CREATE VIEW public.amora_care_extra_view AS SELECT id FROM public.couples;'],
     ]) assert.notEqual(await within(db, change, preservedCatalogSql()), before, label);
+    // 짝 검사는 이 길이 만드는 목록의 부분이라 보존 지문이 아니라 대상 catalog 가 본다.
+    const pairDropped = 'ALTER TABLE public.amora_today_one_signals DROP CONSTRAINT amora_today_one_signals_kind_presentation_check;';
+    assert.equal(await within(db, pairDropped, preservedCatalogSql()), before, 'the listed pair check');
+    assert.notDeepEqual(await within(db, pairDropped, targetCatalogSql()), pinned.after, 'the listed pair check');
     assert.equal(await valueOf(db, preservedCatalogSql()), before, 'every probe was rolled back');
   } finally { await db.close(); }
 });
@@ -639,8 +650,9 @@ test('before apply the target catalog equals the pinned pre-apply catalog and ev
     assert.deepEqual(await missing('ALTER TABLE public.amora_care_jobs DROP COLUMN lease_token;'), ['column:public.amora_care_jobs.lease_token']);
     assert.deepEqual(await missing('DROP FUNCTION public.get_mobile_push_delivery_targets(uuid);'),
       ['function:public.get_mobile_push_delivery_targets(uuid)']);
-    assert.deepEqual(await missing('ALTER TABLE public.amora_today_one_signals DROP CONSTRAINT amora_today_one_signals_kind_presentation_check;'),
-      ['constraint:public.amora_today_one_signals.amora_today_one_signals_kind_presentation_check']);
+    // (가) 메일 동의 이어받기가 기대는 동의 칸 CHECK 가 없으면 여전히 이름을 대고 막는다.
+    assert.deepEqual(await missing('ALTER TABLE public.profiles DROP CONSTRAINT profiles_care_consent_state_valid;'),
+      ['constraint:public.profiles.profiles_care_consent_state_valid']);
     assert.deepEqual(await missing(`ALTER TABLE public.amora_care_deliveries DROP CONSTRAINT amora_care_deliveries_status_check;
       ALTER TABLE public.amora_care_deliveries ADD CONSTRAINT amora_care_deliveries_status_check
         CHECK (status IN ('pending', 'processing', 'completed', 'failed', 'expired', 'cancelled'));`),
@@ -657,7 +669,11 @@ test('before apply the target catalog equals the pinned pre-apply catalog and ev
 const FINGERPRINT_SQL = `SELECT p.proname AS name, format('%I.%I(%s)',n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)) AS identity,
  encode(sha256(convert_to(jsonb_build_object('definition',pg_get_functiondef(p.oid),'acl',p.proacl,'owner',pg_get_userbyid(p.proowner))::text,'UTF8')),'hex') AS sha256
  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname = ANY($1) ORDER BY 1`;
-test('production fingerprints of 2026-09-11 match the rebuilt care functions, but TodayOne is still the 20260802130000 state', async () => {
+const pairCheck = async db => (await db.query(`SELECT convalidated FROM pg_constraint
+ WHERE conrelid='public.amora_today_one_signals'::regclass AND conname='amora_today_one_signals_kind_presentation_check'`)).rows;
+const validatorMd5 = async db => (await db.query(`SELECT md5(pg_get_functiondef(p.oid)) AS v FROM pg_proc p
+ JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='amora_today_one_presentation_is_valid'`)).rows[0].v;
+test('the pinned pre-apply chain is the production shape: the 2026-09-11 fingerprints and the 2026-12-03 read both match it', async () => {
   const baseline = JSON.parse(readFileSync(resolve(sourceRoot,
     'supabase/release-contracts/amora-explicit-budget-production-baseline-20260911.json'), 'utf8'));
   const recorded = new Map(baseline.objects.filter(o => o.kind === 'function').map(o => [o.identity, o.sha256]));
@@ -665,25 +681,93 @@ test('production fingerprints of 2026-09-11 match the rebuilt care functions, bu
     .map(row => [row.name, recorded.get(row.identity) === row.sha256]));
   const rebuilt = await preparedPglite();
   try {
-    // 운영처럼 public 기본 권한을 네 역할에 열어 둔 채 원문을 올리면, 이름을 옮길 여섯 함수의 정의·권한·소유자가 운영과 같다.
-    assert.deepEqual(await verdict(rebuilt), { amora_today_one_presentation_is_valid: false, claim_amora_care_email_delivery: true,
+    // 운영처럼 public 기본 권한을 네 역할에 열어 둔 채 운영 모양(20260802150000 효과 없음)으로 올리면, 바꿀 함수 일곱의
+    // 정의·권한·소유자가 09-11 운영 지문과 모두 같다.
+    assert.deepEqual(await verdict(rebuilt), { amora_today_one_presentation_is_valid: true, claim_amora_care_email_delivery: true,
       insert_amora_care_message: true, insert_amora_moment_care_message: true, patch_profile_atomic: true, prepare_amora_care_job: true,
       prevent_direct_amora_care_consent_change: true });
+    // 2026-12-03 운영 읽기: 검사 함수 정의 md5 앞자리 f47ede95, 짝 검사 없음.
+    assert.match(await validatorMd5(rebuilt), /^f47ede95/u);
+    assert.deepEqual(await pairCheck(rebuilt), []);
   } finally { await rebuilt.close(); }
-  // 원장에는 20260802150000 이 있지만 그날 운영의 TodayOne 검사 함수는 그 앞 판(20260802130000)과 같았다.
-  const drift = await preparedPglite({ priorMigrations: PRIOR_MIGRATIONS.filter(name => !name.startsWith('20260802150000')) });
+  // 정상 사슬(150000 이 효과를 낸 DB)의 검사 함수는 운영과 다르다. 그래서 적용 전 고정값은 그 사슬로 만들지 않는다.
+  const normal = await preparedPglite({ priorMigrations: NORMAL_CHAIN_PRIOR_MIGRATIONS });
   try {
-    assert.equal((await verdict(drift)).amora_today_one_presentation_is_valid, true);
-    // 그 상태면 점검 단계가 쓰기 전에 막는다: kind·presentation 짝 CHECK 가 없고, 적용 전 모양도 고정값과 다르다.
-    await drift.exec(LEDGER_SQL);
-    const observed = asProduction(await observeOn(drift));
-    const plan = loadPlan(sourceRoot);
-    assert.deepEqual(observed.missingPrerequisites,
-      ['constraint:public.amora_today_one_signals.amora_today_one_signals_kind_presentation_check']);
+    assert.equal((await verdict(normal)).amora_today_one_presentation_is_valid, false);
+    assert.doesNotMatch(await validatorMd5(normal), /^f47ede95/u);
+  } finally { await normal.close(); }
+});
+
+// 2026-12-03 파운더 결정(1번): 120000 이 kind·presentation 짝 검사를 스스로 만든다. 그래서 점검은 그 검사를 전제로 요구하지 않는다.
+test('(가) a missing consent CHECK still blocks inspect, and the bundle refuses it when it disappears after observation', async () => {
+  const plan = loadPlan(sourceRoot);
+  const db = await preparedPglite();
+  try {
+    await db.exec(LEDGER_SQL);
+    await db.exec('ALTER TABLE public.profiles DROP CONSTRAINT profiles_care_consent_state_valid;');
+    const observed = asProduction(await observeOn(db));
+    assert.deepEqual(observed.missingPrerequisites, ['constraint:public.profiles.profiles_care_consent_state_valid']);
     assert.throws(() => validateObservation(observed, plan, new Date(Date.parse(observed.observedAt))), hasCode('APRO_PREREQUISITE_MISSING'));
-    assert.throws(() => validateObservation({ ...observed, missingPrerequisites: [] }, plan, new Date(Date.parse(observed.observedAt))),
-      hasCode('APRO_TARGET_BEFORE_DRIFT'));
-  } finally { await drift.close(); }
+  } finally { await db.close(); }
+  const late = await preparedPglite();
+  try {
+    await late.exec(LEDGER_SQL);
+    const before = await observeOn(late);
+    assert.deepEqual(before.missingPrerequisites, []);
+    const bundle = withoutProductionIdentity(buildMutationSql({ sqls: plan.sqls, before, beforeCatalog: plan.beforeCatalog,
+      catalog: plan.catalog, deadline: new Date(Date.now() + 120_000).toISOString(), rehearsal: true }));
+    await assert.rejects(late.exec(`BEGIN; ALTER TABLE public.profiles DROP CONSTRAINT profiles_care_consent_state_valid;\n${bundle}`),
+      error => /APRO_PREREQUISITE_MISSING/u.test(error.message));
+    await late.exec('ROLLBACK;');
+    assert.deepEqual(await valueOf(late, missingPrerequisitesSql()), []);
+  } finally { await late.close(); }
+});
+
+test('(나) on the production shape (no pair check) inspect passes and 120000 makes the pair check its postcondition needs', async () => {
+  const plan = loadPlan(sourceRoot);
+  const db = await preparedPglite();
+  try {
+    await db.exec(LEDGER_SQL);
+    assert.deepEqual(await pairCheck(db), []);
+    const observed = asProduction(await observeOn(db));
+    assert.deepEqual(observed.missingPrerequisites, []);
+    assert.deepEqual(observed.catalog, pinned.before);
+    assert.doesNotThrow(() => validateObservation(observed, plan, new Date(Date.parse(observed.observedAt))));
+    // 짝 검사 세 문장을 뺀 120000 은 이 모양에서 사후 확인이 실패한다. 그래서 되살렸다.
+    const kept = splitStatements(unwrapMigration(realSqls[2])).map(s => s.raw)
+      .filter(raw => !(raw.startsWith('ALTER TABLE') && raw.includes('amora_today_one_signals_kind_presentation_check')));
+    assert.equal(kept.length, 11);
+    for (const sql of realSqls.slice(0, 2)) await db.exec(sql);
+    await assert.rejects(db.exec(`BEGIN;\n${kept.map(raw => `${raw};`).join('\n')}\nCOMMIT;\n`),
+      error => /AMORA_TODAY_ONE_MORE_KINDS_POSTCONDITION_FAILED/u.test(error.message));
+    await db.exec('ROLLBACK;');
+    assert.deepEqual(await pairCheck(db), []);
+    // 실제 120000 은 같은 모양에서 짝 검사를 만들고 검증까지 마친다. 끝 모양은 고정한 적용 뒤 catalog 그대로다
+    // (같은 일을 반영 묶음으로 하는 것은 다음 시험이 본다).
+    for (const sql of realSqls.slice(2)) await db.exec(sql);
+    assert.deepEqual(await pairCheck(db), [{ convalidated: true }]);
+    await db.exec('SET search_path = pg_catalog, public;');
+    assert.deepEqual(await readTargetCatalog(db), pinned.after);
+  } finally { await db.close(); }
+});
+
+test('(다) on the normal chain (150000 already made the pair check) the four files reach the same pinned after catalog', async () => {
+  const plan = loadPlan(sourceRoot);
+  const db = await preparedPglite({ priorMigrations: NORMAL_CHAIN_PRIOR_MIGRATIONS });
+  try {
+    await db.exec(LEDGER_SQL);
+    assert.deepEqual(await pairCheck(db), [{ convalidated: true }]);
+    const observed = asProduction(await observeOn(db));
+    assert.deepEqual(observed.missingPrerequisites, []);
+    // 이 길의 적용 전 고정값은 운영 모양이다. 정상 사슬 DB 에서는 점검이 쓰기 전에 막는다(이 길은 운영에만 쓴다).
+    assert.throws(() => validateObservation(observed, plan, new Date(Date.parse(observed.observedAt))), hasCode('APRO_TARGET_BEFORE_DRIFT'));
+    for (const sql of realSqls) await db.exec(sql);
+    // 사후 확인 넷이 모두 통과했고, 끝 모양은 운영 모양에서 시작한 것과 바이트까지 같으며 보존 지문도 그대로다.
+    assert.deepEqual(await pairCheck(db), [{ convalidated: true }]);
+    await db.exec('SET search_path = pg_catalog, public;');
+    assert.deepEqual(await readTargetCatalog(db), pinned.after);
+    assert.equal(await valueOf(db, preservedCatalogSql()), observed.preservedCatalogSha);
+  } finally { await db.close(); }
 });
 
 test('on PGlite the exact bundle rehearses with ROLLBACK, refuses drift, then commits four ledger rows and the pinned catalog', async () => {

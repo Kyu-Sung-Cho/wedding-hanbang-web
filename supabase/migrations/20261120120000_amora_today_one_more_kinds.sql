@@ -139,6 +139,15 @@ ALTER TABLE public.amora_today_one_signals
 ALTER TABLE public.amora_today_one_signals
   VALIDATE CONSTRAINT amora_today_one_signals_kind_check;
 
+-- 2026-12-03 운영 읽기: 운영에는 20260802150000 의 이 짝 검사만 없다(표 0줄). 그 마이그레이션과 같은 세 문장으로 여기서 되살린다.
+ALTER TABLE public.amora_today_one_signals
+  DROP CONSTRAINT IF EXISTS amora_today_one_signals_kind_presentation_check;
+ALTER TABLE public.amora_today_one_signals
+  ADD CONSTRAINT amora_today_one_signals_kind_presentation_check
+    CHECK (kind = presentation->>'kind') NOT VALID;
+ALTER TABLE public.amora_today_one_signals
+  VALIDATE CONSTRAINT amora_today_one_signals_kind_presentation_check;
+
 ALTER FUNCTION public.amora_today_one_presentation_is_valid(jsonb)
   OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.amora_today_one_presentation_is_valid(jsonb)
