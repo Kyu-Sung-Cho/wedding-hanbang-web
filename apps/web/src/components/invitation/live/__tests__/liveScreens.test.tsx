@@ -325,6 +325,8 @@ describe("아모라와 대화 /chat", () => {
     expect(screen?.querySelector(`a[aria-label="${FIRST_CHAT_COPY.back}"]`)?.getAttribute("href")).toBe("/wedding/lounge");
     expect(container.querySelectorAll('[data-chat-panel="invitation"]')).toHaveLength(1);
     expect(container.querySelector("[data-full-chat]")).toBeNull();
+    // 머리의 오브는 대화를 따라 말하듯 움직이는 오브다(구슬 시안 ②). 말하는 오브만 물결 자리를 둔다.
+    expect(screen?.querySelector('svg.amora-orb[width="64"] .amora-orb-ripples')).not.toBeNull();
   });
 
   // `wcTasteChat`(웨딩코드 넘겨받기)는 2026-11-22 웨딩코드를 내리면서 끊어 이 목록에서 뺐다.
@@ -354,6 +356,8 @@ describe("아모라와 대화 /chat", () => {
     const { container } = await render(<LiveChat />);
     expect(container.querySelector('[data-invitation-screen="web"]')).not.toBeNull();
     expect(container.querySelectorAll('[data-chat-panel="invitation"]')).toHaveLength(1);
+    // 큰 오브(110)도 대화를 따라 말하듯 움직인다(구슬 시안 ②). 같은 두 칸을 쓰는 라운지도 같다.
+    expect(container.querySelector('[data-invitation-screen="web"] svg.amora-orb[width="110"] .amora-orb-ripples')).not.toBeNull();
   });
 });
 

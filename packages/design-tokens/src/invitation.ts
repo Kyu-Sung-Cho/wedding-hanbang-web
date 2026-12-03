@@ -192,6 +192,12 @@ export const amoraOrb = {
     pulse: { scaleStep: 0.03, durationMs: 260, minGapMs: 110 },
     glow: { opacityFrom: 0.7, durationMs: 420 },
     ripple: { r: 80, color: "#F29AB0", width: 2, opacityFrom: 0.5, scaleTo: 1.34, durationMs: 1100 },
+    /**
+     * 아모라 대화(시안 ②)는 자주 보는 화면이라 랜딩보다 작게 움직인다(시안 원칙). 숨은 세기 0.5(크기 1.5%)로 0.24초에
+     * 한 번까지, 물결은 세기 0.6(짙기와 퍼지는 폭 60%)으로 1초에 한 번까지 낸다. 진동은 물결과 함께 나서 1초에 한 번을
+     * 넘지 않는다. 글자가 0.6초 동안 더 오지 않으면 다 말한 것으로 보고 조용해진다(저장·마무리를 기다리지 않는다).
+     */
+    chat: { pulseStrength: 0.5, pulseGapMs: 240, rippleStrength: 0.6, sentenceGapMs: 1000, quietAfterMs: 600 },
   },
   labels: { calm: "아모라", working: "아모라, 일하는 중" },
 } as const;

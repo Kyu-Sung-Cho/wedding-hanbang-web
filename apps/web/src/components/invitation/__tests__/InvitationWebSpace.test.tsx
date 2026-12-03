@@ -84,6 +84,16 @@ describe("InvitationWebSpace", () => {
     expect(container.textContent).toContain(EXAMPLE_WEB_SPACE.orbCaption);
   });
 
+  it("오브 자리: 넘기지 않으면 아티팩트처럼 답장이 온 뒤의 오브, 넘기면 그것을 그린다", async () => {
+    const example = await renderSpace();
+    expect(example.container.querySelector("svg.amora-orb")?.getAttribute("data-amora-orb")).toBe("happy");
+
+    const live = await renderSpace({ orb: <span data-live-orb /> });
+    expect(live.container.querySelector("[data-live-orb]")).not.toBeNull();
+    expect(live.container.querySelector("svg.amora-orb")).toBeNull();
+    expect(live.container.textContent).toContain(EXAMPLE_WEB_SPACE.orbCaption);
+  });
+
   it("탭은 진짜 탭 목록이다: 고른 탭만 선택·초점 자리이고 패널과 서로 이어진다", async () => {
     const { container } = await renderSpace();
 

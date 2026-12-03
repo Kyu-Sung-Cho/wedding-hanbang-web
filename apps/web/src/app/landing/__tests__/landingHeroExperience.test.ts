@@ -228,6 +228,9 @@ describe("처음 방문한 사람이 보는 시작 화면", () => {
       .sort();
     expect([...new Set(libImports)]).toEqual([
       "FirstMeeting.tsx @/lib/amora/firstMeetingAnswers",
+      // 2026-12-03 구슬 시안 ②: 말할 때의 진동을 아모라 대화와 함께 쓰려고 이 모듈로 옮겼다. `navigator.vibrate` 만
+      // 부르고 저장소·네트워크는 만지지 않는다(`lib/amora/speechVibration.test.ts`).
+      "FirstMeeting.tsx @/lib/amora/speechVibration",
       "TrackedLandingLink.tsx @/lib/analytics",
       "TrackedLandingLink.tsx @/lib/landingAnalytics",
       "TrackedLandingLink.tsx @/lib/marketing/startHereDateHandoff",

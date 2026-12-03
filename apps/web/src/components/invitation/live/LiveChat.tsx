@@ -5,14 +5,13 @@ import { useEffect, useState } from "react";
 import { FIRST_CHAT_COPY, JOURNEY_COPY } from "@hanbang/shared/invitation";
 
 import ChatContent from "@/components/app/chat/ChatContent";
-import AmoraOrb from "@/components/ui/AmoraOrb";
 import { personalActionContinuation } from "@/lib/amora/personalActionContinuation";
 import { AMORA_PREPARATION_SOURCE_PARAM } from "@/lib/amora/preparationHandoff";
 import { AMORA_COMPOSER_EXPAND_PARAM } from "@/lib/chat/composerExpandHandoff";
 import { START_HERE_HANDOFF_QUERY_PARAM, readDemoAmoraPrefill } from "@/lib/chat/demoHandoff";
-import { useChatStore } from "@/stores/chatStore";
 
 import { InvitationBackLink } from "../InvitationParts";
+import LiveChatOrb from "./LiveChatOrb";
 import { ASK_CONDITIONS_LEAD } from "./LiveLounge";
 import { LiveAmoraChat, LiveLoadingScreen } from "./LiveParts";
 import LiveWebSpace from "./LiveWebSpace";
@@ -100,7 +99,6 @@ function LiveChatWebSpace() {
 
 /** 좁은 화면의 대화. 첫 대화 머리(뒤로·오브 64·듣고 있어요) 아래에 실제 대화 칸을 채운다. */
 function LiveChatScreen() {
-  const streaming = useChatStore((state) => state.isStreaming);
   return (
     <div
       className="relative mx-auto flex min-h-0 w-full max-w-[480px] flex-1 flex-col overflow-hidden bg-inv-white font-inv-sans leading-[normal] text-inv-ink"
@@ -108,7 +106,8 @@ function LiveChatScreen() {
     >
       <header className="relative flex shrink-0 flex-col items-center px-5 pt-4 pb-2">
         <InvitationBackLink href={liveRoute("home")} label={FIRST_CHAT_COPY.back} className="absolute top-4 left-2.5" />
-        <AmoraOrb size={64} mood={streaming ? "working" : "calm"} />
+        {/* 말하는 오브(구슬 시안 ②): 생각할 때 빨리 돌고, 글자가 오는 동안 숨 쉬고, 문장마다 물결 한 번. */}
+        <LiveChatOrb size={64} />
         <span className="mt-1 text-[12px] text-inv-muted">{FIRST_CHAT_COPY.listening}</span>
       </header>
       {/* 끼운 실제 대화는 앱 기본 글 흐름(낱말 단위 줄바꿈)을 그대로 쓴다(웹 대화 칸과 같다). */}
