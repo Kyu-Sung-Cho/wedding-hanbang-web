@@ -28,6 +28,11 @@ import { everyLandingComponent, rendered } from "./landingSource";
  * 파운더 요청(원문: "랜딩도 만들어야지 비슷하게", 범위 "전체다")으로 시작 화면 아래 섹션과 마무리가
  * 생겼다. 마무리의 두 행동은 첫 화면과 같은 목적지로 가되 자기 자리 이름으로 센다
  * (`landing_closing_primary` · `landing_closing_secondary`) — 같은 이름을 쓰면 어디서 눌렀는지 모른다.
+ *
+ * ## 2026-12-03 — 마무리 시작하기도 첫 대화로
+ *
+ * 파운더 승인(원문 "권함대로")으로 마무리의 시작하기는 첫 만남의 "이어서 시작하기"와 같은 첫 대화
+ * (`start.continue` = `/wedding/lounge?conditions=1`)로 간다. 자리 이름은 그대로 `landing_closing_primary` 다.
  */
 
 /**
@@ -51,7 +56,7 @@ describe("랜딩 행동 버튼은 계측된다", () => {
   });
 
   it("카피에서 오는 행동 링크가 계측 컴포넌트로 그려진다", () => {
-    // href 가 `{start.primary.href}` 처럼 표현식이면 값을 소스에서 알 수 없다.
+    // href 가 `{start.continue.href}` 처럼 표현식이면 값을 소스에서 알 수 없다.
     // 대신 **그 값을 그리는 여는 태그가 계측 컴포넌트인지**를 본다.
     // 2026-12-03 구슬 시안: 첫 화면의 두 행동은 첫 만남 대화의 끝에 나온다(`FirstMeeting.tsx`). 자리 이름은 그대로다 —
     // 첫 화면에서 누른 시작이라는 뜻이 같고, 옛 숫자와 이어 볼 수 있다.
@@ -59,7 +64,7 @@ describe("랜딩 행동 버튼은 계측된다", () => {
       ["FirstMeeting.tsx", "start.continue.href", "landing_hero_primary"],
       ["FirstMeeting.tsx", "start.example.href", "landing_hero_secondary"],
       ["LandingAccountActions.tsx", "logIn.href", "landing_header"],
-      ["ClosingSection.tsx", "start.primary.href", "landing_closing_primary"],
+      ["ClosingSection.tsx", "start.continue.href", "landing_closing_primary"],
       ["ClosingSection.tsx", "start.example.href", "landing_closing_secondary"],
     ] as const) {
       const source = everyLandingComponent().find(([f]) => f === file)?.[1] ?? "";
@@ -106,8 +111,11 @@ describe("랜딩 행동 버튼은 계측된다", () => {
     expect(closing, "마무리 시작하기가 무계측이다").toContain('source="landing_closing_primary"');
     expect(closing, "마무리 예시 둘러보기가 무계측이다").toContain('source="landing_closing_secondary"');
     expect(closing, "마무리가 첫 화면의 자리 이름을 빌려 쓴다").not.toMatch(/source="landing_hero_/u);
-    // 퍼널 목적지(로그인이 필요한 아모라)는 첫 화면처럼 미리 받지 않는다.
-    const primaryTag = closing.slice(closing.lastIndexOf("<", closing.indexOf("start.primary.href")), closing.indexOf(">", closing.indexOf("start.primary.href")));
+    // 퍼널 목적지(로그인이 필요한 첫 대화)는 첫 화면처럼 미리 받지 않는다.
+    const at = closing.indexOf("start.continue.href");
+    expect(at, "마무리 시작하기가 첫 대화(start.continue)로 가지 않는다").toBeGreaterThan(0);
+    const primaryTag = closing.slice(closing.lastIndexOf("<", at), closing.indexOf(">", at));
+    expect(primaryTag, "마무리 시작하기의 자리 이름이 다르다").toContain('source="landing_closing_primary"');
     expect(primaryTag, "마무리 시작하기가 보호 경로를 미리 받는다").toContain("prefetch={false}");
   });
 

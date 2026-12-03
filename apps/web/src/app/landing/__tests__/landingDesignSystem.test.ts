@@ -386,7 +386,9 @@ describe("landing design system", () => {
 
   it("keeps entry controls keyboard accessible", () => {
     const doc = landingDocument();
-    for (const href of ["/wedding/chat", "/example", "/login?redirect=%2Fwedding%2Fchat"]) {
+    // 서버가 그린 첫 화면에는 첫 만남의 행동이 아직 없다(칩을 다 골라야 나온다). 그래서 여기 잡히는 시작하기·예시는
+    // 마무리의 두 행동이다. 2026-12-03 파운더 승인(원문 "권함대로")부터 마무리 시작하기는 첫 대화로 간다.
+    for (const href of ["/wedding/lounge?conditions=1", "/example", "/login?redirect=%2Fwedding%2Fchat"]) {
       const link = doc.querySelector<HTMLAnchorElement>(`a[href="${href}"]`);
       expect(link, href).toBeTruthy();
       expect(link?.getAttribute("tabindex")).not.toBe("-1");

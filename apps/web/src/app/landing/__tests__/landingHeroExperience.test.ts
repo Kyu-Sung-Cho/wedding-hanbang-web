@@ -153,10 +153,10 @@ describe("처음 방문한 사람이 보는 시작 화면", () => {
   it("이어서 시작하기는 로그인·가입을 거쳐 첫 대화로, 예시 커플은 로그인 없이 예시 화면으로 간다", () => {
     // 첫 만남의 끝 행동은 라운지의 첫 대화(조건 묻기)를 연다. 로그인·시작 설정을 거쳐 돌아오는 보호 경로이고,
     // 첫 대화를 건너뛴 적이 있어도 다시 여는 표시를 단다(`liveConditionsHref`). 예시 커플은 로그인 없이 보는
-    // 예시 화면이다(SPEC). 마무리 섹션의 시작하기는 그대로 아모라(`/wedding/chat`)로 간다.
+    // 예시 화면이다(SPEC). 마무리 섹션의 시작하기도 같은 첫 대화로 간다(2026-12-03 파운더 승인, 원문 "권함대로").
     expect(content).toMatch(/continue:\s*\{\s*href:\s*"\/wedding\/lounge\?conditions=1"\s*\}/u);
     expect("/wedding/lounge?conditions=1", "첫 대화를 다시 여는 주소가 라운지와 갈렸다").toBe(liveConditionsHref());
-    expect(content).toMatch(/primary:\s*\{\s*href:\s*"\/wedding\/chat"\s*\}/u);
+    expect(content, "옛 시작하기 목적지(아모라)가 남았다").not.toMatch(/primary:\s*\{/u);
     expect(content).toMatch(/example:\s*\{\s*href:\s*"\/example"\s*\}/u);
     // 로그인이 필요한 목적지는 랜딩에서 미리 받지 않는다(옛 히어로·헤더와 같다).
     const at = firstMeeting.indexOf("start.continue.href");
