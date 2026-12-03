@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { START_COPY } from "@hanbang/shared/invitation";
+import { FIRST_MEETING_COPY, START_COPY } from "@hanbang/shared/invitation";
 import { BETA_DISABLED_TOOL_NAMES, BETA_SAFE_TOOLS } from "@/lib/ai/tools";
 
 import {
@@ -121,11 +121,22 @@ describe("web MVP product direction", () => {
     //
     // 아티팩트의 첫 화면은 "AI" 라는 말을 쓰지 않는다. 아모라가 AI 라는 고지는 같은 페이지의
     // 바닥글(하지 않는 것 넷의 셋째)이 진다 — 아래에서 그것이 카피와 화면 양쪽에 있는지 본다.
-    for (const value of [...START_COPY.headingLines, START_COPY.body]) {
+    //
+    // ## 2026-12-03 — 첫 만남
+    //
+    // 아모라 구슬 시안(파운더 원문 "시안대로 시작")으로 첫 화면 카드의 제목·본문 자리에 아모라의 대화가 온다. 그
+    // 대화의 정본은 같은 패키지의 `FIRST_MEETING_COPY` 이고 앱 첫 실행도 같은 정본을 쓴다(앱 반영은 다음 PR). 첫 화면이
+    // 제품을 무엇이라 부르는지는 여전히 로고 줄(`START_COPY.wordmark`·`tagline`)이 정한다. 11-20 제목과 본문은 앱 시작
+    // 화면과 공유 카드가 아직 쓴다.
+    const firstMeeting = rendered(`${LANDING_REDESIGN_DIR}/FirstMeeting.tsx`);
+    for (const value of [...START_COPY.headingLines, START_COPY.body, ...FIRST_MEETING_COPY.greeting, FIRST_MEETING_COPY.continue]) {
       expect(startScreen, `시작 화면이 정본 문구를 하드코딩했다: "${value}"`).not.toContain(value);
+      expect(firstMeeting, `첫 만남이 정본 문구를 하드코딩했다: "${value}"`).not.toContain(value);
     }
-    expect(startScreen).toContain("{START_COPY.body}");
-    expect(startScreen).toContain("START_COPY.headingLines.map(");
+    expect(startScreen).toContain("{START_COPY.wordmark}");
+    expect(startScreen).toContain("{START_COPY.tagline}");
+    expect(firstMeeting).toContain("FIRST_MEETING_COPY.greeting");
+    expect(FIRST_MEETING_COPY.greeting[0], "첫 만남이 아모라를 이름으로 소개하지 않는다").toContain("아모라");
     expect(START_COPY.wordmark, "시작 화면이 아모라를 이름으로 부르지 않는다").toBe("amora");
     expect(contentBlock("boundaries", "notices"), "아모라가 AI 라는 고지가 랜딩에 없다")
       .toContain("아모라의 답변은 AI가 작성해요");

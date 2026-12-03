@@ -84,8 +84,9 @@ describe("hero image performance budget", () => {
   it("bounds the markup the start screen actually renders", () => {
     // 첫 화면의 그림은 사진 한 장과 오브 하나뿐이다. 장식 SVG 가 다시 쌓이면 여기서 운다.
     // 2026-11-18: 시작 화면 아래 섹션이 생겨 <main> 이 아니라 시작 화면 상자 안을 센다.
+    // 2026-12-03: 시작 카드는 첫 만남 대화다(구슬 시안). 물결은 오브 SVG 안에서 퍼지므로 SVG 는 여전히 하나다.
     const doc = landingDocument();
-    const startFrame = doc.querySelector('section[aria-labelledby="start-title"]')?.parentElement;
+    const startFrame = doc.querySelector("section[data-first-meeting]")?.parentElement;
     expect(startFrame, "시작 화면 상자를 못 찾았다").toBeTruthy();
     expect(startFrame!.querySelectorAll("img"), "첫 화면 사진이 한 장이 아니다").toHaveLength(1);
     const startSvgs = [...startFrame!.querySelectorAll("svg")];

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { START_COPY } from "@hanbang/shared/invitation";
+import { FIRST_MEETING_COPY, START_COPY } from "@hanbang/shared/invitation";
 import { landingContent } from "@/components/landing/redesign/landingContent";
 import { CATEGORY_CHECKLISTS } from "@/constants/checklists";
 import { computePreparationPriorities } from "../preparationPriorities";
@@ -275,7 +275,8 @@ describe("computePreparationPriorities", () => {
     const STAGED_SPEECH = new Set(["say", "me", "amora"]);
     // 2026-11-17 파운더 디자인 아티팩트(원문: 이 디자인 완전 같아야해): 첫 화면 글자는 앱과 같은
     // 정본 `START_COPY` 에서 온다. 랜딩이 부르는 이름이므로 함께 본다(예: "웨딩홀").
-    const landingCopy = JSON.stringify({ landingContent, START_COPY }, (key, value) =>
+    // 2026-12-03 부터 첫 화면 카드는 첫 만남 대화다(`FIRST_MEETING_COPY`). 그 글도 랜딩이 부르는 이름이다.
+    const landingCopy = JSON.stringify({ landingContent, START_COPY, FIRST_MEETING_COPY }, (key, value) =>
       (STAGED_SPEECH.has(key) ? undefined : value));
     // 자기검증: 정말로 발화만 빠졌는지. 연출 대화가 없어진 지금은 고지 문장과 첫 화면 본문이
     // 남아 있어야 한다(대조군).

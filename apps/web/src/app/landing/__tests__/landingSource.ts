@@ -1,5 +1,29 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { FIRST_CHAT_CARRY_COPY, FIRST_MEETING_COPY, START_COPY } from "@hanbang/shared/invitation";
+
+function copyLeaves(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(copyLeaves);
+  if (value !== null && typeof value === "object") return Object.values(value).flatMap(copyLeaves);
+  return [];
+}
+
+/**
+ * 첫 화면 정본의 글 전부(앱과 같이 쓴다). 랜딩 소스 파일에는 이 글자가 없으므로 문구 검사마다 표면에 더한다 —
+ * 안 더하면 첫 화면의 약속이 그 검사를 한 글자도 안 거친다.
+ *
+ * 2026-12-03 아모라 구슬 시안부터 첫 화면 카드는 아모라의 대화다. 그 대사(`FIRST_MEETING_COPY`)와 가입 뒤 첫 대화가
+ * 랜딩의 답을 이어 받으며 하는 말(`FIRST_CHAT_CARRY_COPY`, 달을 좁혀 묻는 꼴 하나를 그려 넣는다)도 첫 화면 정본이다.
+ */
+export function firstScreenCopy(): string {
+  return [
+    ...copyLeaves(START_COPY),
+    ...copyLeaves(FIRST_MEETING_COPY),
+    ...copyLeaves(FIRST_CHAT_CARRY_COPY),
+    FIRST_CHAT_CARRY_COPY.askMonth("내년 상반기"),
+  ].join("\n");
+}
 
 /**
  * 랜딩 소스를 읽는 공용 도구.

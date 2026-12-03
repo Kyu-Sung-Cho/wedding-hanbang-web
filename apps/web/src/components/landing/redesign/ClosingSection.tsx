@@ -16,6 +16,9 @@ import TrackedLandingLink from "./TrackedLandingLink";
  *
  * 행동의 목적지와 글자는 첫 화면과 같은 정본이다(`landingContent.start`, `START_COPY`). 누른 자리는 따로
  * 센다(`landing_closing_primary`·`landing_closing_secondary`). 사진과 오브는 장식이라 읽어 주지 않는다.
+ *
+ * 2026-12-03 파운더 승인(원문 "권함대로"): 시작하기도 첫 만남의 "이어서 시작하기"와 같은 첫 대화
+ * (`start.continue`)로 보낸다. 글자는 "시작하기" 그대로고, 자리 이름도 그대로라 옛 숫자와 이어 본다.
  */
 export default function ClosingSection() {
   const { start, closing } = landingContent;
@@ -43,7 +46,7 @@ export default function ClosingSection() {
             </h2>
             <p className="m-0 text-[15px] leading-[1.7] text-inv-body">{closing.body}</p>
             <TrackedLandingLink
-              href={start.primary.href}
+              href={start.continue.href}
               source="landing_closing_primary"
               prefetch={false}
               variant="ink"

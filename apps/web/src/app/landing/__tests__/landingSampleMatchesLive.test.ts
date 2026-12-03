@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { START_COPY } from "@hanbang/shared/invitation";
 import { WEDDING_CODE_V31_QUESTIONS, WEDDING_CODE_V31_OPTIONS, WEDDING_CODE_V31_TASTES, WEDDING_CODE_V31_VERSION } from "@/constants/weddingCodeV31";
 import { WEDDING_CODE_DEFAULT_VERSION } from "@/app/wedding-code/entry";
 
-import { CONTENT_PATH, everyLandingComponent, rendered } from "./landingSource";
+import { CONTENT_PATH, everyLandingComponent, firstScreenCopy, rendered } from "./landingSource";
 
 /**
  * 랜딩이 **웨딩코드에 대해 말하는 것**은 실제 화면과 같은 것이어야 한다.
@@ -66,7 +65,8 @@ function landingSurface(): Array<[string, string]> {
     ["src/app/landing/page.tsx", rendered("src/app/landing/page.tsx")],
     // 2026-11-17 파운더 디자인 아티팩트(원문: 이 디자인 완전 같아야해): 첫 화면 글자는 앱과 같은
     // 정본 `START_COPY` 에서 온다. 랜딩 소스에는 없으므로 따로 더한다.
-    ["START_COPY", Object.values(START_COPY).flat().join("\n")],
+    // 2026-12-03 부터 첫 만남 대화의 글도 첫 화면 정본이다.
+    ["START_COPY", firstScreenCopy()],
     ...everyLandingComponent(),
   ];
 }

@@ -3,13 +3,13 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { START_COPY } from "@hanbang/shared/invitation";
 import { getAuthRedirectPath, getPostLoginRedirectPath } from "@/lib/auth/safeRedirect";
 
 import {
   CONTENT_PATH,
   contentBlock,
   everyLandingComponent,
+  firstScreenCopy,
   rendered,
 } from "./landingSource";
 
@@ -35,6 +35,14 @@ import {
 //   비용 고지         `landingContent.notices.pricing`(옛 `confirm.note`) · `notices.signup`(옛 `closing.note`)
 //
 // 첫 화면 글자는 앱과 같은 정본 `START_COPY` 에서 오므로 그 글자도 표면에 넣어 함께 잰다.
+//
+// ## 2026-12-03 — 첫 만남
+//
+// 아모라 구슬 시안(파운더 원문 "시안대로 시작")으로 첫 화면 카드가 아모라의 대화가 됐다. 그 끝의
+// "이어서 시작하기"(`landingContent.start.continue` = `/wedding/lounge?conditions=1`)는 로그인·가입과 시작
+// 설정을 거쳐 라운지의 첫 대화로 돌아온다. 마무리의 시작하기도 같은 첫 대화로 간다(2026-12-03 파운더 승인,
+// 원문 "권함대로"). 오른쪽 위 로그인은 그대로 아모라(`/wedding/chat`)로 돌아온다.
+// 대화 글자(`FIRST_MEETING_COPY`)도 표면에 넣어 함께 잰다.
 
 /** 랜딩이 사용자에게 내보내는 표면 전부. 주석은 벗겼다 — 화면에 나가는 것만 본다. */
 function landingSurfaces(): Array<[string, string]> {
@@ -43,7 +51,7 @@ function landingSurfaces(): Array<[string, string]> {
     ...everyLandingComponent(),
     [CONTENT_PATH, rendered(CONTENT_PATH)] as [string, string],
     [page, rendered(page)] as [string, string],
-    ["START_COPY", Object.values(START_COPY).flat().join("\n")] as [string, string],
+    ["START_COPY", firstScreenCopy()] as [string, string],
   ];
 }
 
@@ -69,10 +77,11 @@ describe("가입은 열려 있고, 랜딩이 그렇게 말한다", () => {
     }
   });
 
-  it("시작하기와 로그인 알약이 아모라로 돌아오는 같은 길을 쓴다", () => {
-    // 시작하기는 보호 경로로 바로 가고, 로그아웃이면 미들웨어가 로그인으로 보냈다가 돌려보낸다.
-    // 로그인 알약은 로그인 화면으로 가되 끝나면 같은 자리(`/wedding/chat`)로 돌아온다.
-    expect(contentBlock("start", "account"), "시작하기가 아모라로 보내지 않는다").toMatch(AMORA_HREF);
+  it("시작하기는 첫 대화로, 로그인 알약은 아모라로 돌아오는 길을 쓴다", () => {
+    // 시작하기(첫 화면의 "이어서 시작하기"와 마무리의 "시작하기")는 보호 경로인 첫 대화로 바로 가고, 로그아웃이면
+    // 미들웨어가 로그인으로 보냈다가 돌려보낸다(2026-12-03 파운더 승인, 원문 "권함대로").
+    // 로그인 알약은 로그인 화면으로 가되 끝나면 아모라(`/wedding/chat`)로 돌아온다.
+    expect(contentBlock("start", "account"), "시작하기가 아직 아모라로 바로 간다(첫 대화로 가야 한다)").not.toMatch(AMORA_HREF);
     // 2026-11-18: account 바로 뒤는 첫 화면 아래 섹션 카피(`soon` 부터)다.
     const account = contentBlock("account", "soon");
     const logIn = /logIn:\s*\{([^}]*)\}/u.exec(account)?.[1] ?? "";
@@ -88,8 +97,23 @@ describe("가입은 열려 있고, 랜딩이 그렇게 말한다", () => {
     expect(actions).toMatch(/if \(status === "signed_in"\) return null;/u);
     expect(rendered("src/components/landing/redesign/LandingHeader.tsx"), "머리줄이 로그인 알약을 그리지 않는다")
       .toContain("<LandingAccountActions />");
-    expect(rendered("src/components/landing/redesign/StartScreen.tsx"), "시작하기가 정본 행선지를 쓰지 않는다")
-      .toContain("href={start.primary.href}");
+    expect(rendered("src/components/landing/redesign/ClosingSection.tsx"), "마무리 시작하기가 정본 행선지(첫 대화)를 쓰지 않는다")
+      .toContain("href={start.continue.href}");
+    // 첫 만남의 끝 행동도 같은 정본 행선지(첫 대화)를 쓴다.
+    expect(contentBlock("start", "account")).toContain('continue: { href: "/wedding/lounge?conditions=1" }');
+    expect(rendered("src/components/landing/redesign/FirstMeeting.tsx"), "이어서 시작하기가 정본 행선지를 쓰지 않는다")
+      .toContain("href={start.continue.href}");
+  });
+
+  it("이어서 시작하기는 로그인과 시작 설정을 거쳐도 첫 대화로 돌아온다(첫 대화를 다시 여는 표시까지)", () => {
+    // 첫 만남의 답을 이어 받는 곳은 라운지의 첫 대화다. 돌아오는 길에서 `?conditions=1` 이 빠지면 첫 대화를
+    // 건너뛴 적이 있는 사람에게는 홈이 열려 "방금 알려주신 것부터 이어서"가 거짓이 된다.
+    const origin = "https://hanbang.ai";
+    const search = `?${new URLSearchParams({ redirect: "/wedding/lounge?conditions=1" })}`;
+    expect(getPostLoginRedirectPath(search, origin, true)).toBe("/wedding/lounge?conditions=1");
+    const onboarding = getPostLoginRedirectPath(search, origin, false);
+    expect(new URL(onboarding, origin).pathname).toBe("/wedding/onboarding");
+    expect(getAuthRedirectPath(new URL(onboarding, origin).search, origin)).toBe("/wedding/lounge?conditions=1");
   });
 
   it("로그인과 시작 설정을 거쳐도 아모라로 돌아올 목적지를 보존한다", () => {
