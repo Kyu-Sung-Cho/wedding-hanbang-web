@@ -13,10 +13,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MIGRATIONS, targetCatalogSql } from './amora-proactive-release-catalog.mjs';
 
 export const FIXTURE_FILE = 'supabase/release-contracts/amora-proactive-pg-catalog-v1.json';
-// 바꾸는 기존 객체를 만든 마이그레이션. 이 차례대로 올린다.
+// 바꾸는 기존 객체를 운영에 있는 모양 그대로 만드는 마이그레이션. 이 차례대로 올린다.
+// 20260802150000(예산 카드)은 운영 원장에는 있지만 운영 객체에는 효과가 없다. 2026-09-11 운영 지문과 2026-12-03 운영 읽기
+// (검사 함수 정의 md5 f47ede95…, kind CHECK 는 schedule_moment 하나, 짝 검사 없음, 표 0줄)가 그 앞 판(20260802130000)과 같다.
+// 그래서 적용 전(before) 모양은 150000 없이 만든다. --inspect 는 이 모양을 운영과 바이트까지 대조한다.
 export const PRIOR_MIGRATIONS = Object.freeze(['20260716091000_care_explicit_consent.sql', '20260716093000_amora_care_queue.sql',
   '20260716095000_amora_care_delivery_policy.sql', '20260716104000_profile_patch_atomic.sql',
-  '20260802090000_amora_moment_care_source_revision.sql', '20260802130000_amora_in_app_today_one.sql',
+  '20260802090000_amora_moment_care_source_revision.sql', '20260802130000_amora_in_app_today_one.sql']);
+// 정상 사슬(로컬·스테이징처럼 150000 이 효과를 낸 DB). 이 길의 SQL 넷이 그 위에서도 같은 끝 모양을 내는지 시험만 이것을 쓴다.
+export const NORMAL_CHAIN_PRIOR_MIGRATIONS = Object.freeze([...PRIOR_MIGRATIONS,
   '20260802150000_amora_today_one_budget_guardrails.sql']);
 const fail = code => { const error = new Error(code); error.code = code; throw error; };
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -79,7 +84,7 @@ const PUSH_SHELL = `
 `;
 
 // 새 SQL 이 기대는 기존 객체를 올린다. 바꾸는 기존 객체는 운영에 있는 것과 같은 원문으로 만든다.
-// priorMigrations 는 시험이 운영의 어긋난 상태(예: 원장에는 있지만 효과가 없는 마이그레이션)를 재현할 때만 바꾼다.
+// priorMigrations 는 시험이 운영과 다른 사슬(예: NORMAL_CHAIN_PRIOR_MIGRATIONS)을 재현할 때만 바꾼다.
 export async function preparePrerequisites(db, repoRoot, { priorMigrations = PRIOR_MIGRATIONS } = {}) {
   await db.exec(SUPABASE_SHELL);
   for (const name of priorMigrations) await db.exec(readFileSync(resolve(repoRoot, 'supabase/migrations', name), 'utf8'));

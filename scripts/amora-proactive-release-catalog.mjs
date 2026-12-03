@@ -58,8 +58,10 @@ export const EXISTING_TABLE_CHANGES = frozen([
     columnComments: frozen(['care_notifications_enabled', 'care_notifications_consented_at', 'care_email_enabled',
       'care_email_consented_at', 'care_prompt_answered_at', 'care_intensity', 'care_window_start_hour', 'care_window_end_hour']),
     tableComment: false }),
+  // 짝 검사는 운영에 없던 것을 120000 이 만든다(정상 사슬에서는 같은 정의로 다시 만든다). 그래서 바꾸는 부분에 든다.
   frozen({ schema: 'public', table: 'amora_today_one_signals', columns: frozen([]),
-    constraints: frozen(['amora_today_one_signals_kind_check']), triggers: frozen([]), columnComments: frozen([]), tableComment: true }),
+    constraints: frozen(['amora_today_one_signals_kind_check', 'amora_today_one_signals_kind_presentation_check']), triggers: frozen([]),
+    columnComments: frozen([]), tableComment: true }),
 ]);
 // 이 SQL 이 기대는 기존 객체. 운영에 하나라도 없으면 적용 전에 막는다(원장 숫자만으로 판단하지 않는다).
 // plpgsql 본문의 칸은 실행할 때 묶이므로 반영은 통과해도 나중에 42703 으로 깨진다. 그래서 본문이 읽고 쓰는 칸도 본다.
@@ -86,9 +88,9 @@ export const PREREQUISITES = frozen({
       'revoked_at', 'revoke_reason', 'last_seen_at'])],
   functions: [['auth', 'uid', ''], ['public', 'amora_care_delivery_clock', ''],
     ['public', 'amora_today_one_text_is_safe', 'text, integer, integer'], ['public', 'get_mobile_push_delivery_targets', 'uuid']],
-  // 이름으로 짚는 검증된 CHECK. 메일 동의 이어받기는 동의 칸 불변식에, 사후 확인은 kind·presentation 짝 검사에 기댄다.
-  constraints: [['public', 'profiles', 'profiles_care_consent_state_valid'],
-    ['public', 'amora_today_one_signals', 'amora_today_one_signals_kind_presentation_check']],
+  // 이름으로 짚는 검증된 CHECK. 메일 동의 이어받기는 동의 칸 불변식에 기댄다. kind·presentation 짝 검사는 120000 이
+  // 스스로 만들므로 여기서 요구하지 않는다(2026-12-03 운영 읽기: 원장에는 20260802150000 이 있지만 짝 검사는 없었다).
+  constraints: [['public', 'profiles', 'profiles_care_consent_state_valid']],
   // 새 함수가 쓰는 상태 값을 그 이름의 CHECK 가 받는지 본다.
   checkValues: [...['pending', 'processing', 'cancelled'].map(value => ['public', 'amora_care_jobs', 'amora_care_jobs_status_check', value]),
     ...['pending', 'processing', 'cancelled', 'skipped']
@@ -102,7 +104,8 @@ export const PREREQUISITES = frozen({
 //   110000 특별: DROP TRIGGER IF EXISTS trg_prevent_direct_amora_care_consent_change ON public.profiles, DO $postconditions$
 //   120000·130000 특별: DO $postconditions$
 //   기존 표: profiles 칸 더하기·CHECK 지우기·더하기·검증과 트리거 다시 만들기(100000 아홉, 110000 다섯),
-//           amora_today_one_signals kind CHECK 지우기·더하기·검증(120000 셋)
+//           amora_today_one_signals kind CHECK 와 kind·presentation 짝 검사를 각각 지우기·더하기·검증(120000 여섯,
+//           짝 검사 셋은 20260802150000 의 세 문장과 글자까지 같다)
 export const REVIEWED_STATEMENTS = frozen({
   '20261120100000': frozen({
     special: frozen(['4da882dd0f12741509a63bead8e6aa5a3922adda5eac2964ffa10ca9afcc4a43', '357b5586f6747a3305ed40135b2281afd78d843824980463388bf7074d953d3f',
@@ -120,7 +123,8 @@ export const REVIEWED_STATEMENTS = frozen({
   '20261120120000': frozen({
     special: frozen(['02c78e43fcf81ef74507bdc628434254814f09e3f6149395677e7e5b63684489']),
     existingTable: frozen(['6e05eeb3966b90d0b89f2200a820d291b8f9ac87497b5596ed68a1d81db78fcc', 'ce9cd19a5b69c23f8f0ad19e796dd6dd0a554376ad2e723feb84721c7d3fb53a',
-      '4865b5b6b81aa5aa899bef97bb5b6721a0955c31c93b7933a2c3386c3050f57f']) }),
+      '4865b5b6b81aa5aa899bef97bb5b6721a0955c31c93b7933a2c3386c3050f57f', '312ec0952915149a04b7bf4a4b1035aa1f1528f824e8ab49abff05880152b75a',
+      '804ef9cbe529f9c603a5bf272328202588685fd82b4ef9467e77a7e9037d21db', 'b541671937b7cf6c176c6c5e90910ea05009243cb3019a175b470f52b92f47c8']) }),
   '20261120130000': frozen({
     special: frozen(['6d60d1ef855cc824e5a6e069fb5b65b5b7629675ad4cdfddf33efcc5efbddba5']), existingTable: frozen([]) }),
 });

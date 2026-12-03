@@ -117,7 +117,8 @@
         "table": "public.amora_today_one_signals",
         "columns": [],
         "constraints": [
-          "amora_today_one_signals_kind_check"
+          "amora_today_one_signals_kind_check",
+          "amora_today_one_signals_kind_presentation_check"
         ],
         "triggers": [],
         "columnComments": [],
@@ -144,7 +145,7 @@
     },
     {
       "file": "supabase/migrations/20261120120000_amora_today_one_more_kinds.sql",
-      "sha256": "bceee237d22dde37e6d01c96bd1639f1c89ce80fe3c3321b30a506dc94e8eddd"
+      "sha256": "a0ebed4ea1bf66ecf4b2ba8759f994d12a6e8214cc23ac638ea64c0de1c0878c"
     },
     {
       "file": "supabase/migrations/20261120130000_amora_app_push.sql",
@@ -152,7 +153,7 @@
     },
     {
       "file": "supabase/release-contracts/amora-proactive-pg-catalog-v1.json",
-      "sha256": "3604f9abd77ffd34193e7582050e20cfbf62cd0d083d954e9d07392fb6c3fd6f"
+      "sha256": "be2d50e5c340d66f59927641f5c2ddef650939b36d4fc2d536a1ec20bc4efca3"
     },
     {
       "file": "scripts/amora-proactive-release.mjs",
@@ -160,7 +161,7 @@
     },
     {
       "file": "scripts/amora-proactive-release-catalog.mjs",
-      "sha256": "c8282c3651b3e264474b7a9c60f2d1395c68922818cb8d75cb37452204d39e8a"
+      "sha256": "9527de6d66d05c9dfcc0771911006f62925c7c03fdf5271e413a182fca5e8bad"
     },
     {
       "file": "scripts/amora-proactive-release-prepare.mjs",
@@ -168,11 +169,11 @@
     },
     {
       "file": "scripts/amora-proactive-release-fixture.mjs",
-      "sha256": "5b2b63f29a66e97761a7caa9db92a42f48b4a3cb490543cef89720fd1bedd732"
+      "sha256": "32be361477a9e65726263f927eecb215dc160872f3b51beca409b99bbd136301"
     },
     {
       "file": "scripts/amora-proactive-release-build-contract.mjs",
-      "sha256": "1143a6b896d30a2975d075151353ea58ce5239f0b21fb8bc0a4d6a768af68c0b"
+      "sha256": "d9ad7f18e59372117943fbaefe36217e6e38714665f5edd0feabe68b6192feeb"
     },
     {
       "file": "supabase/release-contracts/amora-proactive-predecessor-build-inputs-v1.json",
