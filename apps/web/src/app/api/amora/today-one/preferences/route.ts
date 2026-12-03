@@ -323,7 +323,7 @@ export async function PUT(request: Request) {
         code: typeof error.code === "string" ? error.code : "unknown",
       });
       return response(
-        { error: "오늘의 한 가지 설정을 저장하지 못했어요. 기존 설정은 그대로예요." },
+        { error: "오늘의 한 가지 설정을 저장하지 못했어요. 원래 설정은 그대로예요." },
         503,
       );
     }
@@ -335,7 +335,7 @@ export async function PUT(request: Request) {
   } catch (error) {
     console.error("[today-one-preferences] PUT failed", error);
     return response(
-      { error: "오늘의 한 가지 설정을 저장하지 못했어요. 기존 설정은 그대로예요." },
+      { error: "오늘의 한 가지 설정을 저장하지 못했어요. 원래 설정은 그대로예요." },
       500,
     );
   }

@@ -176,7 +176,7 @@ export default function TodayOnePreferenceControl() {
         else setView({ kind: "ready", ownerUserId, preference: previousPreference });
         setActionError(payloadError(
           payload,
-          "설정을 저장하지 못했어요. 기존 설정은 그대로예요.",
+          "설정을 저장하지 못했어요. 원래 설정은 그대로예요.",
         ));
         return;
       }
@@ -184,7 +184,7 @@ export default function TodayOnePreferenceControl() {
     } catch {
       if (operation === saveGeneration.current) {
         setView({ kind: "ready", ownerUserId, preference: previousPreference });
-        setActionError("설정을 저장하지 못했어요. 기존 설정은 그대로예요.");
+        setActionError("설정을 저장하지 못했어요. 원래 설정은 그대로예요.");
       }
     } finally {
       if (operation === saveGeneration.current) {

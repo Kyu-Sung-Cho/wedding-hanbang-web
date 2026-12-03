@@ -58,6 +58,7 @@ import {
 } from "@/lib/couples/pendingInvite";
 import { buildNeutralPreparationSpaceSubmission } from "@/lib/onboarding/neutralPreparationSpace";
 import { ACCOUNT_DELETION_FACTS } from "@hanbang/shared/constants";
+import { AMORA_PERMISSION_COPY } from "@hanbang/shared/amora-permissions";
 import {
   COUPLE_INVITE_CODE_MAX_LENGTH,
   COUPLE_INVITE_CODE_PLACEHOLDER,
@@ -1464,6 +1465,29 @@ export default function SettingsPage() {
           <span className="hidden items-center gap-1 text-xs font-medium text-[var(--hb-success)] sm:flex">
             <ShieldCheck className="h-4 w-4" />
             나만 적용
+          </span>
+          <ChevronRight className="h-5 w-5 flex-shrink-0 text-[var(--hb-text-muted)]" />
+        </Link>
+      </motion.div>
+
+      {/* 아모라가 하는 일(25장 3절 허락 규칙) */}
+      <motion.div
+        {...fadeIn}
+        transition={{ duration: 0.5, delay: 0.12 }}
+        className="mb-6 overflow-hidden rounded-[6px] border border-[var(--hb-hairline)] bg-white"
+      >
+        <Link
+          {...weddingLinkProps("/settings/amora-permissions")}
+          className="flex min-h-24 items-center gap-4 px-6 py-5 transition-colors hover:bg-[var(--hb-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#8F6662]"
+        >
+          <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[6px] bg-[#8F6662] shadow-[var(--shadow-raised)]">
+            <ShieldCheck className="h-5 w-5 text-white" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[17px] font-medium text-[var(--hb-text-strong)]">{AMORA_PERMISSION_COPY.title}</span>
+            <span className="mt-0.5 block text-sm font-light leading-relaxed text-[var(--hb-text-muted)]">
+              {AMORA_PERMISSION_COPY.entryDescription}
+            </span>
           </span>
           <ChevronRight className="h-5 w-5 flex-shrink-0 text-[var(--hb-text-muted)]" />
         </Link>

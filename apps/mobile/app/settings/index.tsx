@@ -24,6 +24,7 @@ import {
   EyeOff,
   Users,
   BrainCircuit,
+  ShieldCheck,
   BookOpen,
   SlidersHorizontal,
 } from "lucide-react-native";
@@ -36,6 +37,7 @@ import {
   ACCOUNT_DELETION_EMAIL_REQUEST_LABEL,
   ACCOUNT_DELETION_FACTS,
 } from "@hanbang/shared";
+import { AMORA_PERMISSION_COPY } from "@hanbang/shared/amora-permissions";
 import { supabase } from "@/lib/supabase";
 import { signOut } from "@/lib/auth";
 import { apiFetch, apiFetchForExpectedUser, apiFetchForExpectedUserQuiet } from "@/lib/api";
@@ -933,6 +935,13 @@ export default function SettingsScreen() {
             title="아모라 도움 방식"
             description="추천·비교·공감·실행 중 내가 편한 순서를 직접 정해요"
             onPress={() => router.push("/settings/amora-style" as const)}
+          />
+          <View style={styles.divider} />
+          <ActionRow
+            icon={<ShieldCheck size={18} color={colors.noir[800]} />}
+            title={AMORA_PERMISSION_COPY.title}
+            description={AMORA_PERMISSION_COPY.entryDescription}
+            onPress={() => router.push("/settings/amora-permissions" as const)}
           />
           <View style={styles.divider} />
           <ActionRow

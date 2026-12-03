@@ -90,12 +90,12 @@ export default function AmoraCareConsentPrompt({
       const payload = await response.json().catch(() => null);
       const preference = response.ok ? parseCarePreferencePayload(payload) : null;
       if (!preference) {
-        setError("설정을 저장하지 못했어요. 기존 설정은 그대로예요.");
+        setError("설정을 저장하지 못했어요. 원래 설정은 그대로예요.");
         return;
       }
       setView(turnOn ? { kind: "turnedOn", preference } : { kind: "idle" });
     } catch {
-      setError("설정을 저장하지 못했어요. 기존 설정은 그대로예요.");
+      setError("설정을 저장하지 못했어요. 원래 설정은 그대로예요.");
     } finally {
       setSaving(false);
     }
