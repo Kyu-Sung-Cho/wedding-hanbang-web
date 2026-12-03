@@ -12,3 +12,4 @@ export * from "./conditions";
 export * from "./api";
 export * from "./regions";
 export * from "./firstMeeting";
+export * from "./orbVoice";

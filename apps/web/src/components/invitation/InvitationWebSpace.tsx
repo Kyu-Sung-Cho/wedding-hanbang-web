@@ -7,7 +7,6 @@ import {
   HOME_COPY,
   WEB_COPY,
   type ActivityItem,
-  type AmoraOrbMoodName,
   type WebChatLine,
   type WebSpaceModel,
   type WebSpaceTabId,
@@ -39,8 +38,12 @@ type InvitationWebSpaceProps = {
   model: WebSpaceModel;
   resolveRoute: InvitationRouteResolver;
   photoSrc?: InvitationPhotoResolver;
-  /** 큰 오브의 기분. 아티팩트 웹 화면은 답장이 온 뒤라 `happy` 다. */
-  orbMood?: AmoraOrbMoodName;
+  /**
+   * 큰 오브(110px) 자리. 넘기지 않으면 아티팩트 웹 화면처럼 답장이 온 뒤의 오브(`happy`)를 그린다.
+   * 실제 커플 화면은 대화에 맞춰 말하듯 움직이는 오브(`LiveChatOrb`)를 넣는다. 글자가 올 때마다 그 오브만 다시
+   * 그리고 이 화면은 그대로 둔다.
+   */
+  orb?: ReactNode;
   /**
    * 왼쪽 칸에 실제 아모라 대화를 넣는 자리. 넣으면 모델의 예시 줄·제안·입력칸 대신 이것을 그린다.
    * 머리(로고·두 사람)와 오브는 그대로 둔다.
@@ -200,7 +203,7 @@ export default function InvitationWebSpace({
   model,
   resolveRoute,
   photoSrc = defaultInvitationPhotoSrc,
-  orbMood = "happy",
+  orb,
   children,
   onChatAction,
   onSuggestion,
@@ -264,7 +267,7 @@ export default function InvitationWebSpace({
           <PersonChips people={model.people} variant="web" />
         </div>
         <div className={cx("flex flex-col items-center gap-2 pt-5 pb-1", INVITATION_DESCENDANT_WRAP)}>
-          <AmoraOrb size={110} mood={orbMood} />
+          {orb ?? <AmoraOrb size={110} mood="happy" />}
           {model.orbCaption ? <span className="text-[13px] text-inv-muted">{model.orbCaption}</span> : null}
         </div>
         {children ? (

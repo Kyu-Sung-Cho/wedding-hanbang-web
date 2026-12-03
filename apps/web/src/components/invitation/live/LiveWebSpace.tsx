@@ -15,11 +15,11 @@ import {
 } from "@hanbang/shared/invitation";
 
 import Button from "@/components/ui/Button";
-import { useChatStore } from "@/stores/chatStore";
 
 import type { InvitationLeadDecision } from "../InvitationParts";
 import InvitationWebSpace from "../InvitationWebSpace";
 import { isJourneyResponse } from "./invitationGuards";
+import LiveChatOrb from "./LiveChatOrb";
 import { DemoExampleNote, LiveAmoraChat, LiveFooter, LiveNotice, LiveRetry } from "./LiveParts";
 import { liveConditionsHref, livePhotoSrc, liveRoute } from "./liveRoutes";
 import { DECISIONS_UNAVAILABLE, HALLS_LOAD_FAILED, HOME_LOAD_FAILED, loadFailedMessage } from "./liveStateCopy";
@@ -82,7 +82,6 @@ export default function LiveWebSpace({
     refreshKey: identity.refreshKey,
     accept: isJourneyResponse,
   });
-  const streaming = useChatStore((state) => state.isStreaming);
 
   const model = useMemo<WebSpaceModel>(() => {
     if (identity.isDemo) return { ...EXAMPLE_WEB_SPACE, orbCaption: FIRST_CHAT_COPY.listening };
@@ -144,7 +143,8 @@ export default function LiveWebSpace({
         model={model}
         resolveRoute={liveRoute}
         photoSrc={livePhotoSrc}
-        orbMood={streaming ? "working" : "calm"}
+        // 말하는 오브(구슬 시안 ②). 글자가 올 때마다 이 오브만 다시 그린다.
+        orb={<LiveChatOrb size={110} />}
         emptyStates={emptyStates}
         notices={identity.isDemo ? undefined : notices}
         leadDecision={identity.isDemo ? undefined : leadDecision}

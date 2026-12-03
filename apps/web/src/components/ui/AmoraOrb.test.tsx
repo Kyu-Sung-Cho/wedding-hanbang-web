@@ -159,6 +159,21 @@ describe("말하는 오브(voiceRef)", () => {
     expect(ripples()).toHaveLength(3);
   });
 
+  it("물결 세기: 아모라 대화(세기 0.6)는 랜딩보다 옅고 덜 퍼지고, 1 을 넘겨도 랜딩보다 크지 않다", async () => {
+    const voice = await mountVoice("speaking");
+    await act(async () => voice.current?.ripple(amoraOrb.voice.chat.rippleStrength));
+    expect(animations[0].keyframes).toEqual([
+      { transform: "scale(1)", opacity: 0.3 },
+      { transform: "scale(1.204)", opacity: 0 },
+    ]);
+
+    await act(async () => voice.current?.ripple(5));
+    expect(animations[1].keyframes).toEqual([
+      { transform: "scale(1)", opacity: amoraOrb.voice.ripple.opacityFrom },
+      { transform: `scale(${amoraOrb.voice.ripple.scaleTo})`, opacity: 0 },
+    ]);
+  });
+
   it("움직임 줄이기면 몸·물결은 그대로 두고 빛만 한 번 밝아진다", async () => {
     reduce = true;
     const voice = await mountVoice("speaking");

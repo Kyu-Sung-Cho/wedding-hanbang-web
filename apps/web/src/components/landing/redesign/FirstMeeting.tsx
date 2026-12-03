@@ -12,6 +12,8 @@ import {
 import AmoraOrb, { type AmoraOrbVoice } from "@/components/ui/AmoraOrb";
 import Button from "@/components/ui/Button";
 import { clearFirstMeetingAnswers, rememberFirstMeetingAnswers } from "@/lib/amora/firstMeetingAnswers";
+// 진동은 아모라 대화와 함께 쓴다(되는 기기에서만, 처음 누른 뒤부터, 문장을 시작할 때 아주 짧게).
+import { buzzSpeech } from "@/lib/amora/speechVibration";
 
 import { landingContent } from "./landingContent";
 import TrackedLandingLink from "./TrackedLandingLink";
@@ -26,25 +28,6 @@ const OPENING: readonly Line[] = FIRST_MEETING_COPY.greeting.map((text, id) => (
 
 /** 칩이 하나씩 올라오는 간격(시안 그대로). */
 const CHIP_DELAYS_MS = [0, 60, 110, 150, 180] as const;
-
-/**
- * 웹 진동은 되는 기기(안드로이드 크롬)에서만 문장을 시작할 때 아주 짧게 한 번. 처음 누르기 전에는 브라우저가 막고
- * 경고를 남기므로 부르지 않는다. 기본값(켜 둠)은 파운더 확인을 기다린다(PR 설명). 앱 진동은 새 네이티브 빌드가
- * 필요해 이 PR 밖이다.
- */
-const SPEECH_VIBRATION = true;
-const VIBRATE_MS = 10;
-
-function buzz() {
-  if (!SPEECH_VIBRATION || typeof navigator === "undefined") return;
-  const nav = navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } };
-  if (typeof nav.vibrate !== "function" || nav.userActivation?.hasBeenActive === false) return;
-  try {
-    nav.vibrate(VIBRATE_MS);
-  } catch {
-    // 진동을 막아 둔 브라우저다. 말은 그대로 이어 간다.
-  }
-}
 
 function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -109,13 +92,13 @@ export default function FirstMeeting() {
       if (reduce) {
         reveal(id, chars.length);
         orb.current?.pulse(1);
-        buzz();
+        buzzSpeech();
         await wait(420);
         return !cancelled;
       }
       setMood("speaking");
       orb.current?.ripple();
-      buzz();
+      buzzSpeech();
       let shown = 0;
       let step = 0;
       while (shown < chars.length) {
@@ -130,7 +113,7 @@ export default function FirstMeeting() {
           await wait(300);
           if (cancelled) return false;
           orb.current?.ripple();
-          buzz();
+          buzzSpeech();
         } else if (piece.includes(",")) {
           await wait(150);
         } else {

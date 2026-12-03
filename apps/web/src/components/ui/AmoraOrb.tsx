@@ -4,14 +4,17 @@ import { useEffect, useId, useImperativeHandle, useRef, type CSSProperties, type
 import { amoraOrb, type AmoraOrbMood } from "@hanbang/design-tokens";
 
 /**
- * 말하는 오브의 손잡이(2026-12-03 구슬 시안, 파운더 "시안대로 시작"). 말을 그리는 쪽(첫 만남)이 글자를 내보낼 때
- * 부른다. 움직임은 크기(transform)와 투명도만 쓴다.
+ * 말하는 오브의 손잡이(2026-12-03 구슬 시안, 파운더 "시안대로 시작"). 말을 그리는 쪽(랜딩 첫 만남, 아모라 대화의
+ * `LiveChatOrb`)이 글자를 내보낼 때 부른다. 움직임은 크기(transform)와 투명도만 쓴다.
  */
 export type AmoraOrbVoice = {
   /** 글자가 나올 때 몸이 살짝 커졌다 돌아온다. 움직임 줄이기 설정이면 몸은 그대로 두고 빛만 한 번 밝아진다. */
   pulse: (strength?: number) => void;
-  /** 문장을 시작할 때 물결이 한 번 퍼진다. 움직임 줄이기 설정이면 하지 않는다. */
-  ripple: () => void;
+  /**
+   * 문장을 시작할 때 물결이 한 번 퍼진다. `strength`(0~1, 기본 1)만큼 짙기와 퍼지는 폭을 줄인다(대화는 랜딩보다 작게,
+   * `amoraOrb.voice.chat`). 움직임 줄이기 설정이면 하지 않는다.
+   */
+  ripple: (strength?: number) => void;
 };
 
 type AmoraOrbProps = {
@@ -149,12 +152,16 @@ export default function AmoraOrb({ size = 200, mood = "calm", decorative = false
           { duration: durationMs, easing: EASE_OUT },
         );
       },
-      ripple() {
+      ripple(strength = 1) {
         const layer = ripplesRef.current;
         if (!layer || prefersReducedMotion() || layer.childElementCount >= MAX_RIPPLES) return;
         const circle = document.createElementNS(SVG_NS, "circle");
         if (typeof circle.animate !== "function") return;
         const { r, color, width, opacityFrom, scaleTo, durationMs } = amoraOrb.voice.ripple;
+        // 세기만큼 짙기와 퍼지는 폭을 줄인다. 세기 1 이면 토큰 값 그대로다(랜딩).
+        const amount = Math.min(1, Math.max(0, strength));
+        const from = Number((opacityFrom * amount).toFixed(3));
+        const to = Number((1 + (scaleTo - 1) * amount).toFixed(3));
         circle.setAttribute("class", "amora-orb-ripple");
         circle.setAttribute("cx", String(c));
         circle.setAttribute("cy", String(c));
@@ -166,8 +173,8 @@ export default function AmoraOrb({ size = 200, mood = "calm", decorative = false
         layer.appendChild(circle);
         const animation = circle.animate(
           [
-            { transform: "scale(1)", opacity: opacityFrom },
-            { transform: `scale(${scaleTo})`, opacity: 0 },
+            { transform: "scale(1)", opacity: from },
+            { transform: `scale(${to})`, opacity: 0 },
           ],
           { duration: durationMs, easing: EASE_OUT, fill: "forwards" },
         );
