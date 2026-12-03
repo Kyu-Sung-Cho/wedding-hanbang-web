@@ -870,3 +870,9 @@ describe("labels say values, not verdicts", () => {
     ]);
   });
 });
+
+describe("화면 문장", () => {
+  it("가린 곳 줄은 파운더가 승인한 문장 그대로다(D-12, 2026-12-03 「권함대로」)", () => {
+    expect(VENDOR_REPLY_COPY.masked(3)).toBe("번호나 링크 같은 정보 3곳은 가려서 보여 드려요.");
+  });
+});

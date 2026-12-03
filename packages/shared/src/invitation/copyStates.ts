@@ -111,7 +111,8 @@ export const ACTIVITY_COPY = {
  * 그래서 이 문장들은 "보냈어요"라고 말하지 않는다. 공유 창이나 문자 앱이 열린 것까지만 안다.
  * 파운더 결정(2026-11-23, 질문 넷에 답함): 편지 시트 제목은 두 모드 모두 LETTER_COPY.title("N곳에 보낼 편지예요")이고,
  * 아래 단추는 save("이 편지로 할게요")이며, 상대가 읽고 좋다고 했다는 줄은 숨기고, 업체 글 끝에 AI 안내 줄을 넣지 않는다.
- * 그 밖의 문장은 파운더 확인 전 제안이다(D-12).
+ * 그 밖의 문장(이 표와 VENDOR_REPLY_COPY)은 2026-12-03 파운더 승인(D-12, 원문 "권함대로")으로 제안 그대로 정했고,
+ * VENDOR_REPLY_COPY.masked 한 줄만 명사 셋을 한 문장에 늘어놓지 않게 고쳤다.
  */
 export const SELF_SEND_COPY = {
   intro: "아모라가 쓴 편지를 두 분 폰에서 보내요. 업체마다 복사하거나 문자로 열어 주세요.",
@@ -170,7 +171,8 @@ export const VENDOR_REPLY_COPY = {
   foundHeading: "업체 답에 적힌 것",
   none: "날짜나 금액을 찾지 못했어요. 날짜를 직접 골라 일정에 넣을 수 있어요.",
   quoteLabel: "업체가 쓴 말",
-  masked: (count: number) => `연락처와 링크, 번호 ${count}곳은 가리고 보여 드려요.`,
+  /** 2026-12-03 파운더 승인(D-12) 때 고친 줄. 가린 것의 이름을 셋씩 늘어놓지 않는다. */
+  masked: (count: number) => `번호나 링크 같은 정보 ${count}곳은 가려서 보여 드려요.`,
   maskLabels: {
     link: "[링크]",
     email: "[메일]",
