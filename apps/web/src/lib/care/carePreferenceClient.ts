@@ -9,7 +9,7 @@ export type CarePreferenceResult =
   | { ok: false; message: string };
 
 const LOAD_FAILED = "알림 설정을 불러오지 못했어요.";
-const SAVE_FAILED = "설정을 저장하지 못했어요. 기존 설정은 그대로예요.";
+const SAVE_FAILED = "설정을 저장하지 못했어요. 원래 설정은 그대로예요.";
 
 function serverMessage(payload: unknown, fallback: string): string {
   if (payload && typeof payload === "object" && !Array.isArray(payload)) {

@@ -174,7 +174,7 @@ async function saveCadence(userId: string, update: CarePreferenceUpdate): Promis
   console.error("[care-preferences] cadence RPC failed", {
     code: typeof error.code === "string" ? error.code : "unknown",
   });
-  return response({ error: "알림 설정을 저장하지 못했어요. 기존 설정은 그대로예요." }, 503);
+  return response({ error: "알림 설정을 저장하지 못했어요. 원래 설정은 그대로예요." }, 503);
 }
 
 async function readUpdate(request: Request): Promise<CarePreferenceUpdate | NextResponse> {
@@ -298,7 +298,7 @@ export async function PUT(request: Request) {
         code: typeof error.code === "string" ? error.code : "unknown",
       });
       return response(
-        { error: "알림 설정을 저장하지 못했어요. 기존 설정은 그대로예요." },
+        { error: "알림 설정을 저장하지 못했어요. 원래 설정은 그대로예요." },
         503,
       );
     }
@@ -311,7 +311,7 @@ export async function PUT(request: Request) {
   } catch (error) {
     console.error("[care-preferences] PUT failed", error);
     return response(
-      { error: "알림 설정을 저장하지 못했어요. 기존 설정은 그대로예요." },
+      { error: "알림 설정을 저장하지 못했어요. 원래 설정은 그대로예요." },
       500,
     );
   }

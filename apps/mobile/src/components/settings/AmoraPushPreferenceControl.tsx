@@ -19,7 +19,7 @@ export const AMORA_PUSH_CONTROL_COPY = {
   description: "아모라가 정리한 게 있을 때 폰으로 알려 드려요. 하루 두 번까지, 오전 9시부터 오후 8시 전까지만 보내요.",
   promise: "잠금화면에는 \"아모라가 정리한 게 있어요\"만 보여요. 메일 알림과는 따로 켜고 꺼요.",
   permissionError: "휴대폰 알림을 허용한 뒤 다시 켜 주세요.",
-  saveError: "설정을 저장하지 못했어요. 기존 설정은 그대로예요.",
+  saveError: "설정을 저장하지 못했어요. 원래 설정은 그대로예요.",
   loading: "앱 알림 설정 확인 중",
   switchLabel: "아모라 앱 알림 켜기",
 } as const;
