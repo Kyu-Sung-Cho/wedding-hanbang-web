@@ -232,9 +232,10 @@ describe("처음 방문한 사람이 보는 시작 화면", () => {
       "TrackedLandingLink.tsx @/lib/landingAnalytics",
       "TrackedLandingLink.tsx @/lib/marketing/startHereDateHandoff",
     ]);
-    expect(firstMeeting).toMatch(/import \{ rememberFirstMeetingAnswers \} from "@\/lib\/amora\/firstMeetingAnswers"/u);
-    // 적는 때는 두 질문에 다 답했을 때 한 번뿐이다.
+    expect(firstMeeting).toMatch(/import \{ clearFirstMeetingAnswers, rememberFirstMeetingAnswers \} from "@\/lib\/amora\/firstMeetingAnswers"/u);
+    // 적는 때는 두 질문에 다 답했을 때 한 번뿐이다. 지우는 때는 새로 답하기 시작할 때(첫 칩) 한 번이다.
     expect(firstMeeting.match(/rememberFirstMeetingAnswers\(/gu)).toHaveLength(1);
+    expect(firstMeeting.match(/clearFirstMeetingAnswers\(/gu)).toHaveLength(1);
   });
 
   it("계측은 자리 이름만 싣는다", () => {

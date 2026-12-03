@@ -11,7 +11,7 @@ import {
 
 import AmoraOrb, { type AmoraOrbVoice } from "@/components/ui/AmoraOrb";
 import Button from "@/components/ui/Button";
-import { rememberFirstMeetingAnswers } from "@/lib/amora/firstMeetingAnswers";
+import { clearFirstMeetingAnswers, rememberFirstMeetingAnswers } from "@/lib/amora/firstMeetingAnswers";
 
 import { landingContent } from "./landingContent";
 import TrackedLandingLink from "./TrackedLandingLink";
@@ -168,6 +168,9 @@ export default function FirstMeeting() {
 
       const stage = await choose<PreparationStartStage>("stage");
       if (cancelled) return;
+      // 새로 답하기 시작했다. 이 브라우저에 남아 있던 앞 답(같은 기기를 쓰는 다른 사람의 것일 수도 있다)은 지운다 —
+      // 끝까지 답하지 않고 가입해도 남의 답이 첫 대화로 이어지지 않게.
+      clearFirstMeetingAnswers();
       answer(FIRST_CHAT_COPY.stages.find((option) => option.id === stage)?.answer ?? "");
       await think();
       for (const text of FIRST_MEETING_COPY.stageReplies[stage]) {

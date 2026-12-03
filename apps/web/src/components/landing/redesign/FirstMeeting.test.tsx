@@ -207,6 +207,18 @@ describe("두 답을 고르면", () => {
     expect(mocks.linkProps.find((props) => props.href === "/example")?.prefetch).toBeUndefined();
   });
 
+  it("새로 답하기 시작하면 이 브라우저에 남아 있던 앞 답을 지운다(끝까지 안 해도 남의 답이 이어지지 않는다)", async () => {
+    // 같은 기기를 쓰던 사람이 남긴 답. 다음 사람이 첫 칩만 누르고 떠나 가입해도 그 답이 첫 대화로 가면 안 된다.
+    const earlier = JSON.stringify({ v: 1, stage: "booked", timing: { kind: "this-year", year: 2026 }, savedAt: DEC_3 - 60_000 });
+    window.localStorage.setItem(FIRST_MEETING_STORAGE_KEY, earlier);
+    await mount();
+    await advanceUntil(() => chips().length === 3, "준비 단계 칩");
+    // 들어와서 보기만 하는 동안에는 건드리지 않는다.
+    expect(window.localStorage.getItem(FIRST_MEETING_STORAGE_KEY)).toBe(earlier);
+    await press(chip("이제 시작해요"));
+    expect(window.localStorage.getItem(FIRST_MEETING_STORAGE_KEY), "앞 사람의 답이 남았다").toBeNull();
+  });
+
   it("아직 모른다고 하면 날짜 정하는 것부터 같이 하자고 말한다", async () => {
     await playTo("예약한 곳이 있어요", "아직 몰라요");
     expect(amoraLines().map(spoken)).toContain(FIRST_MEETING_COPY.closeUnknown);
