@@ -30,8 +30,11 @@ import { everyLandingComponent, rendered } from "./landingSource";
  * (`landing_closing_primary` · `landing_closing_secondary`) — 같은 이름을 쓰면 어디서 눌렀는지 모른다.
  */
 
-/** 퍼널 목적지. 이 주소로 보내는 링크는 반드시 계측 컴포넌트로 그린다. */
-const FUNNEL_HREFS = ["/wedding/chat", "/example", "/wedding-code", "/login?mode=signup"];
+/**
+ * 퍼널 목적지. 이 주소로 보내는 링크는 반드시 계측 컴포넌트로 그린다.
+ * 2026-12-03 구슬 시안: 첫 만남의 "이어서 시작하기"는 라운지의 첫 대화(`/wedding/lounge?conditions=1`)로 간다.
+ */
+const FUNNEL_HREFS = ["/wedding/chat", "/wedding/lounge?conditions=1", "/example", "/wedding-code", "/login?mode=signup"];
 
 describe("랜딩 행동 버튼은 계측된다", () => {
   it("퍼널 목적지로 보내는 링크를 <Link>·<Button> 으로 직접 그리지 않는다", () => {
@@ -50,9 +53,11 @@ describe("랜딩 행동 버튼은 계측된다", () => {
   it("카피에서 오는 행동 링크가 계측 컴포넌트로 그려진다", () => {
     // href 가 `{start.primary.href}` 처럼 표현식이면 값을 소스에서 알 수 없다.
     // 대신 **그 값을 그리는 여는 태그가 계측 컴포넌트인지**를 본다.
+    // 2026-12-03 구슬 시안: 첫 화면의 두 행동은 첫 만남 대화의 끝에 나온다(`FirstMeeting.tsx`). 자리 이름은 그대로다 —
+    // 첫 화면에서 누른 시작이라는 뜻이 같고, 옛 숫자와 이어 볼 수 있다.
     for (const [file, key, sourceName] of [
-      ["StartScreen.tsx", "start.primary.href", "landing_hero_primary"],
-      ["StartScreen.tsx", "start.example.href", "landing_hero_secondary"],
+      ["FirstMeeting.tsx", "start.continue.href", "landing_hero_primary"],
+      ["FirstMeeting.tsx", "start.example.href", "landing_hero_secondary"],
       ["LandingAccountActions.tsx", "logIn.href", "landing_header"],
       ["ClosingSection.tsx", "start.primary.href", "landing_closing_primary"],
       ["ClosingSection.tsx", "start.example.href", "landing_closing_secondary"],
@@ -85,9 +90,12 @@ describe("랜딩 행동 버튼은 계측된다", () => {
 
   it("첫 화면의 두 행동과 로그인이 각자 자리 이름으로 계측된다", () => {
     // 시작하기와 예시 둘러보기가 같은 이름을 쓰면 어느 쪽이 눌렸는지 모른다.
-    const start = rendered("src/components/landing/redesign/StartScreen.tsx");
-    expect(start, "시작하기가 무계측이다").toContain('source="landing_hero_primary"');
+    // 칩(준비 단계·예식 시기)은 계측하지 않는다 — 고른 답이 이용 통계로 가면 안 된다(2026-12-03 지시).
+    const start = rendered("src/components/landing/redesign/FirstMeeting.tsx");
+    expect(start, "이어서 시작하기가 무계측이다").toContain('source="landing_hero_primary"');
     expect(start, "예시 커플로 둘러보기가 무계측이다").toContain('source="landing_hero_secondary"');
+    expect(start.match(/source="/gu), "첫 만남에 계측 자리가 늘었다(칩을 세면 답이 새어 나간다)").toHaveLength(2);
+    expect(start, "첫 만남이 계측을 직접 부른다").not.toMatch(/captureEvent|@\/lib\/analytics|track\(/u);
     expect(rendered("src/components/landing/redesign/LandingAccountActions.tsx"), "로그인이 무계측이다")
       .toContain('source="landing_header"');
   });

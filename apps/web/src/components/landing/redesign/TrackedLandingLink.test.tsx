@@ -34,7 +34,6 @@ vi.mock("./LandingSession", () => ({
 import TrackedLandingLink from "./TrackedLandingLink";
 import ClosingSection from "./ClosingSection";
 import LandingHeader from "./LandingHeader";
-import StartScreen from "./StartScreen";
 
 describe("TrackedLandingLink", () => {
   let container: HTMLDivElement;
@@ -75,35 +74,8 @@ describe("TrackedLandingLink", () => {
     expect(mocks.captureEvent.mock.calls).toEqual([["landing_cta_click", { source: "landing_hero_primary" }]]);
   });
 
-  it("draws the shared Button pill and passes prefetch only when asked", async () => {
-    // 2026-11-17 파운더 디자인 아티팩트(원문: 이 디자인 완전 같아야해): 랜딩 버튼은 공유 Button 의 알약이다.
-    await act(async () => root.render(<StartScreen />));
-    const start = container.querySelector('a[href="/wedding/chat"]');
-    const example = container.querySelector('a[href="/example"]');
-    for (const token of ["h-14", "rounded-[28px]", "bg-inv-ink", "text-inv-white", "font-bold"]) {
-      expect(start?.classList.contains(token), `시작하기에 ${token} 이 없다`).toBe(true);
-    }
-    for (const token of ["h-11", "text-inv-ink", "font-medium"]) {
-      expect(example?.classList.contains(token), `예시에 ${token} 이 없다`).toBe(true);
-    }
-    // 로그인이 필요한 목적지만 미리 받지 않는다.
-    expect(mocks.linkProps.find((props) => props.href === "/wedding/chat")?.prefetch).toBe(false);
-    expect(mocks.linkProps.find((props) => props.href === "/example")?.prefetch).toBeUndefined();
-  });
-
-  it("counts the start screen's two actions under their own slot names", async () => {
-    await act(async () => root.render(<StartScreen />));
-    const start = [...container.querySelectorAll("a")].find((a) => a.textContent === START_COPY.start);
-    const example = [...container.querySelectorAll("a")].find((a) => a.textContent === START_COPY.example);
-    expect(start?.getAttribute("href")).toBe("/wedding/chat");
-    expect(example?.getAttribute("href")).toBe("/example");
-    await click(start);
-    await click(example);
-    expect(mocks.captureEvent.mock.calls).toEqual([
-      ["landing_cta_click", { source: "landing_hero_primary" }],
-      ["landing_cta_click", { source: "landing_hero_secondary" }],
-    ]);
-  });
+  // 첫 화면의 두 행동(2026-12-03 부터 첫 만남 대화 끝의 "이어서 시작하기"·"예시 커플로 둘러보기")은 대화를 끝까지
+  // 눌러야 나온다. 공유 알약 모양·미리 받기·자리 이름은 `FirstMeeting.test.tsx` 가 그 흐름 안에서 잰다.
 
   it("counts the closing section's two actions under their own slot names", async () => {
     // 2026-11-18 파운더 요청("랜딩도 만들어야지 비슷하게")으로 생긴 마무리. 첫 화면과 같은 목적지·글자,

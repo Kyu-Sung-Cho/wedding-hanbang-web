@@ -2,11 +2,11 @@ import { existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { START_COPY } from "@hanbang/shared/invitation";
 import { landingContent } from "@/components/landing/redesign/landingContent";
 
 import {
   APP_ROOT,
+  firstScreenCopy,
   rendered,
   renderedSections,
   source,
@@ -82,7 +82,8 @@ function publishedRaw(): string {
  */
 const LANDING_RENDERED = LANDING_REDESIGN_PATHS.map(rendered)
   .concat(rendered("src/app/landing/page.tsx"))
-  .concat(Object.values(START_COPY).flat().join("\n"))
+  // 2026-12-03 부터 첫 만남 대화의 글도 첫 화면 정본이다(`firstScreenCopy`).
+  .concat(firstScreenCopy())
   .join("\n");
 
 /**

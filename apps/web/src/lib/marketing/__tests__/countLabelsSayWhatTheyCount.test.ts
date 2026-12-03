@@ -3,13 +3,13 @@ import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { START_COPY } from "@hanbang/shared/invitation";
 import { WEDDING_CODE_V31_QUESTIONS } from "@/constants/weddingCodeV31";
 import { parseWeddingCodeEntryQuery } from "@/app/wedding-code/entry";
 
 import {
   contentBlock,
   everyLandingComponent,
+  firstScreenCopy,
   rendered,
   stripComments,
 } from "../../../app/landing/__tests__/landingSource";
@@ -119,7 +119,7 @@ const LANDING_RENDERED = everyLandingComponent()
   .concat(rendered("src/app/landing/page.tsx"))
   // 2026-11-17 파운더 디자인 아티팩트(원문: 이 디자인 완전 같아야해): 첫 화면 글자는 앱과 같은
   // 정본 `START_COPY` 에서 온다. 랜딩 폴더에는 없으므로 함께 센다.
-  .concat(Object.values(START_COPY).flat().join("\n"))
+  .concat(firstScreenCopy())
   .join("\n");
 
 describe("측정기가 살아 있다", () => {
@@ -262,7 +262,8 @@ describe("랜딩의 문장 수는 도착 화면이 묻는 문항 수다", () => 
     ] as const;
     const copy = [
       ...blocks.map(([from, to]) => [from, contentBlock(from, to)] as const),
-      ["START_COPY", Object.values(START_COPY).flat().join("\n")] as const,
+      // 2026-12-03 부터 첫 만남 대화의 글도 첫 화면 정본이다.
+      ["START_COPY", firstScreenCopy()] as const,
     ];
     const speaking = copy.flatMap(([name, text]) =>
       Array.from(text.matchAll(countPattern), (match) => ({ name, count: Number(match[1]) })),

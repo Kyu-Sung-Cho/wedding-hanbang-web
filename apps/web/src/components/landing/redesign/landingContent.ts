@@ -21,6 +21,10 @@ export const landingContent = {
     // 로그인이 필요한 보호 경로다. 로그아웃이면 미들웨어가 로그인으로 보냈다가
     // `redirect` 로 여기에 돌려보낸다.
     primary: { href: "/wedding/chat" },
+    // 첫 만남(2026-12-03 구슬 시안)의 "이어서 시작하기". 로그인·가입과 시작 설정을 거쳐 라운지의 첫 대화(조건 묻기)로
+    // 돌아온다. 첫 대화가 랜딩에서 고른 답을 이어 받는다. `?conditions=1` 은 첫 대화를 건너뛴 적이 있어도 다시 연다
+    // (`liveConditionsHref()` 와 같은 주소, 시험이 대조한다).
+    continue: { href: "/wedding/lounge?conditions=1" },
     // 로그인 없이 보는 예시 커플 화면.
     example: { href: "/example" },
   },

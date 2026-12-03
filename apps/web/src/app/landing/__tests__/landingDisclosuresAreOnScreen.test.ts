@@ -286,8 +286,8 @@ describe("고지 문장은 화면에 있다", () => {
       expect(node.closest(hiding), flat(node.textContent).slice(0, 40)).toBeNull();
     }
 
-    // 시작 카드는 아티팩트 그대로 두고 고지를 얹지 않는다.
-    const card = doc.querySelector('section[aria-labelledby="start-title"]');
+    // 시작 카드는 아티팩트 그대로 두고 고지를 얹지 않는다(2026-12-03 부터 첫 만남 대화).
+    const card = doc.querySelector("section[data-first-meeting]");
     expect(card, "시작 카드를 찾지 못했다").toBeTruthy();
     for (const { key, text } of DISCLOSURES) {
       expect(flat(card?.textContent), `${key} 가 시작 카드 안에 들어갔다`).not.toContain(flat(text).slice(0, 20));

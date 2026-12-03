@@ -11,6 +11,7 @@ import {
   CONTENT_PATH,
   contentBlock,
   everyLandingComponent,
+  firstScreenCopy,
   rendered,
 } from "./landingSource";
 
@@ -46,6 +47,7 @@ const components = everyLandingComponent();
 const content = rendered(CONTENT_PATH);
 const footer = rendered("src/components/landing/redesign/LandingFooter.tsx");
 const startScreen = rendered("src/components/landing/redesign/StartScreen.tsx");
+const firstMeeting = rendered("src/components/landing/redesign/FirstMeeting.tsx");
 
 function landingText(): string {
   const doc = new DOMParser().parseFromString(renderToStaticMarkup(createElement(LandingPage)), "text/html");
@@ -57,7 +59,8 @@ const renderedCopy = [
   rendered("src/app/landing/page.tsx"),
   content,
   ...components.map(([, src]) => src),
-  Object.values(START_COPY).flat().join("\n"),
+  // 2026-12-03 부터 첫 만남 대화의 글도 첫 화면 정본이다(`firstScreenCopy`).
+  firstScreenCopy(),
   landingText(),
 ].join("\n");
 
@@ -189,13 +192,16 @@ describe("landing two-sided trust contract", () => {
     // 아래 단언을 다 통과하면서 아무 데도 안 간다.
     const start = contentBlock("start", "account");
     const hrefs = [...start.matchAll(/href: "([^"]+)"/gu)].map((m) => m[1]);
-    expect(hrefs).toEqual(["/wedding/chat", "/example"]);
+    expect(hrefs).toEqual(["/wedding/chat", "/wedding/lounge?conditions=1", "/example"]);
     for (const href of hrefs) expect(href).toMatch(/^\/[a-z0-9-]/u);
-    expect(startScreen).toContain("href={start.primary.href}");
-    expect(startScreen).toContain("{START_COPY.start}");
-    expect(startScreen).toContain("href={start.example.href}");
-    expect(startScreen).toContain("{START_COPY.example}");
-    expect(startScreen, "시작 화면이 목적지를 손으로 적었다").not.toMatch(/href="/u);
+    // 2026-12-03 구슬 시안: 첫 화면의 두 행동은 첫 만남 대화의 끝에 나온다. "이어서 시작하기"는 첫 대화로,
+    // 예시 커플은 예시 화면으로 간다. 시작 화면 틀은 행동을 직접 그리지 않는다.
+    expect(startScreen, "시작 화면 틀이 목적지를 손으로 적었다").not.toMatch(/href="/u);
+    expect(firstMeeting).toContain("href={start.continue.href}");
+    expect(firstMeeting).toContain("{FIRST_MEETING_COPY.continue}");
+    expect(firstMeeting).toContain("href={start.example.href}");
+    expect(firstMeeting).toContain("{START_COPY.example}");
+    expect(firstMeeting, "첫 만남이 목적지를 손으로 적었다").not.toMatch(/href="/u);
 
     // 2026-11-18 마무리(파운더 요청 "랜딩도 만들어야지 비슷하게")는 첫 화면과 **같은 행동**이다. 같은 정본
     // 목적지와 같은 정본 글자를 쓴다 — 마무리만 다른 곳으로 보내거나 다른 말을 하면 두 버튼이 갈린다.

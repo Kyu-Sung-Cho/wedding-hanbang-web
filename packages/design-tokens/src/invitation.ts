@@ -175,13 +175,26 @@ export const amoraOrb = {
   /** 테두리 빛과 가는 흰 선. */
   rim: { r: 78, gradient: "rim" },
   outline: { r: 77.5, color: "#FFFFFF", opacity: 0.75, width: 1 },
-  /** 한 바퀴 도는 데 걸리는 초. 일할 때 값은 `busySeconds`. */
+  /** 한 바퀴 도는 데 걸리는 초. 일할 때 값은 `busySeconds`, 말하는 동안은 `speakingSeconds`. */
   calmSeconds: { a: 14, b: 19, c: 26, halo: 5 },
   busySeconds: { a: 3.6, b: 5, c: 6.5, halo: 1.5 },
+  /** 말하는 동안(2026-12-03 구슬 시안). 차분할 때의 1.8배(빛은 1.7배)로, 일할 때보다는 느리다. */
+  speakingSeconds: { a: 7.8, b: 10.6, c: 14.4, halo: 2.9 },
   /** 숨 쉬는 빛의 크기와 투명도 범위. */
   breathe: { scaleFrom: 0.94, scaleTo: 1.04, opacityFrom: 0.75, opacityTo: 1 },
+  /**
+   * 말하는 오브의 움직임(2026-12-03 구슬 시안, 파운더 "시안대로 시작"). 글자가 나올 때 몸이 살짝 커졌다 돌아오고,
+   * 문장을 시작할 때 물결이 한 번 퍼진다. 움직임 줄이기 설정이면 몸과 물결은 그대로 두고 빛만 한 번 밝아진다.
+   * 움직임은 크기(transform)와 투명도만 쓰고, 끝이 부드럽게 멈추는 곡선(`easeOut`)을 쓴다.
+   */
+  voice: {
+    easeOut: [0.23, 1, 0.32, 1],
+    pulse: { scaleStep: 0.03, durationMs: 260, minGapMs: 110 },
+    glow: { opacityFrom: 0.7, durationMs: 420 },
+    ripple: { r: 80, color: "#F29AB0", width: 2, opacityFrom: 0.5, scaleTo: 1.34, durationMs: 1100 },
+  },
   labels: { calm: "아모라", working: "아모라, 일하는 중" },
 } as const;
 
-export type AmoraOrbMood = "calm" | "happy" | "working";
+export type AmoraOrbMood = "calm" | "happy" | "working" | "speaking";
 export type AmoraOrbGradientId = keyof typeof amoraOrb.gradients;

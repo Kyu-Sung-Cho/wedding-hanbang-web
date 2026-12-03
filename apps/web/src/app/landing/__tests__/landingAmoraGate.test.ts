@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { START_COPY } from "@hanbang/shared/invitation";
-
-import { everyLandingComponent, rendered, CONTENT_PATH } from "./landingSource";
+import { everyLandingComponent, firstScreenCopy, rendered, CONTENT_PATH } from "./landingSource";
 
 /**
  * 2026-11-17 파운더 디자인 아티팩트(원문: 이 디자인 완전 같아야해)로 첫 화면 글자는 앱과 같은
  * 정본 `START_COPY` 에서 온다. 랜딩 소스 파일에는 그 글자가 없으므로 표면에 따로 더한다 —
- * 안 더하면 첫 화면의 약속이 이 검사를 한 글자도 안 거친다.
+ * 안 더하면 첫 화면의 약속이 이 검사를 한 글자도 안 거친다. 2026-12-03 부터 첫 만남 대화의 글도 함께다
+ * (`firstScreenCopy`). "가입하면 방금 알려주신 것부터 이어서 시작해요."는 아모라 없이 관문만 말한다.
  */
-const START_SURFACE: [string, string] = ["START_COPY", Object.values(START_COPY).flat().join("\n")];
+const START_SURFACE: [string, string] = ["START_COPY", firstScreenCopy()];
 
 /**
  * 랜딩이 로그인 없는 아모라를 약속하지 않는다.

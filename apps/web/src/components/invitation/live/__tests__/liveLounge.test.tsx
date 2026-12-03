@@ -10,6 +10,15 @@ import {
 
 import type { ComputedNotification } from "@/hooks/useNotifications";
 
+import {
+  FIRST_CHAT_CARRY_COPY,
+  FIRST_MEETING_STORAGE_KEY,
+  firstMeetingTiming,
+  serializeFirstMeetingAnswers,
+  type FirstMeetingTimingChoice,
+  type PreparationStartStage,
+} from "@hanbang/shared/invitation";
+
 import { readFirstChatLater, resetFirstChatLaterForTest } from "../firstChatLater";
 import LiveLounge from "../LiveLounge";
 import { ACTIVITY, MISSING_CONDITIONS, conditionsResponse, hallsResponse, homeResponse, journeyResponse } from "./liveFixtures";
@@ -445,5 +454,146 @@ describe("사진 머리 아래 알림 자리", () => {
     const { container } = await render(<LiveLounge />);
     expect(container.querySelector("[data-live-notices]")).toBeNull();
     expect(container.querySelector("[data-first-run-tutorial]")).toBeNull();
+  });
+});
+
+/**
+ * 랜딩 첫 만남(2026-12-03 구슬 시안, 파운더 "시안대로 시작")에서 고른 준비 단계와 예식 시기를 가입 뒤 첫 대화가 이어
+ * 받는다. 같은 것을 다시 묻지 않는다: 단계는 골라 둔 채로, 시기는 그 안의 달로 좁혀 묻는다. 답은 이 브라우저에만 있었고
+ * 서버에는 사람이 "좋아요"를 누를 때 원래 첫 대화가 보내던 칸만 간다.
+ */
+describe("랜딩 첫 만남의 답을 이어 받는 첫 대화", () => {
+  function rememberLanding(stage: PreparationStartStage, choice: FirstMeetingTimingChoice, at = Date.now()) {
+    window.localStorage.setItem(
+      FIRST_MEETING_STORAGE_KEY,
+      serializeFirstMeetingAnswers({ stage, timing: firstMeetingTiming(choice, at), savedAt: at }),
+    );
+  }
+  const kstYear = () => Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric" }).format(new Date()));
+  const monthLabels = (scope: ParentNode) =>
+    [...scope.querySelectorAll("button")].map((button) => button.textContent ?? "").filter((label) => /^\d{1,2}월$/u.test(label));
+  const ALL_MONTHS = FIRST_CHAT_COPY.months.map((month) => FIRST_CHAT_COPY.monthLabel(month));
+
+  it("단계는 다시 묻지 않고 골라 둔 채로 두고, 시기는 그 안의 달로 좁혀 묻는다", async () => {
+    rememberLanding("researching", "next-first-half");
+    routes({ "GET /api/invitation/conditions": json(MISSING_CONDITIONS) });
+    const { container } = await render(<LiveLounge />);
+    const chat = container.querySelector('[data-invitation-screen="chat"]');
+    expect(chat).not.toBeNull();
+    expect(text(chat)).toContain(FIRST_CHAT_CARRY_COPY.greeting);
+    expect(text(chat), "단계를 다시 묻는다").not.toContain(FIRST_CHAT_COPY.greeting);
+    expect(buttonNamed(container, FIRST_CHAT_COPY.stages[1].label).getAttribute("aria-pressed")).toBe("true");
+    expect(text(chat)).toContain(FIRST_CHAT_COPY.stages[1].answer);
+    expect(text(chat)).toContain("내년 상반기라고 하셨죠. 몇 월이 좋으세요?");
+    expect(text(chat), "언제쯤이냐고 다시 묻는다").not.toContain(FIRST_CHAT_COPY.askWhen);
+    expect(monthLabels(container)).toEqual(["3월", "4월", "5월", "6월"]);
+    expect(text(chat)).toContain(String(kstYear() + 1));
+  });
+
+  it("좋아요는 원래 첫 대화가 보내던 칸만 보내고(새로 모으는 것 없음), 이 브라우저의 답을 지운다", async () => {
+    rememberLanding("researching", "next-first-half");
+    const api = routes({
+      "GET /api/invitation/conditions": json(MISSING_CONDITIONS),
+      "PATCH /api/invitation/conditions": json(conditionsResponse()),
+    });
+    const { container } = await render(<LiveLounge />);
+    await click(buttonNamed(container, FIRST_CHAT_COPY.monthLabel(4)));
+    await click(buttonNamed(container, "서울"));
+    await click(buttonNamed(container, FIRST_CHAT_INPUT_COPY.guestChoiceLabel(200)));
+    await click(buttonNamed(container, FIRST_CHAT_COPY.confirm));
+    expect(api.last("PATCH", "/api/invitation/conditions")?.body).toEqual({
+      hopedYear: kstYear() + 1,
+      hopedMonth: 4,
+      region: "서울",
+      guestCount: 200,
+      startStage: "researching",
+    });
+    expect(window.localStorage.getItem(FIRST_MEETING_STORAGE_KEY)).toBeNull();
+    expect(mocks.push).toHaveBeenCalledWith("/wedding/halls");
+  });
+
+  it("저장에 성공하면 서버가 돌려준 조건이 덜 채워져도 이 브라우저의 답을 지운다(조건이 다 찼을 때 지우기에 기대지 않는다)", async () => {
+    // 저장 뒤 서버 응답의 조건이 아직 모자라면 "조건이 다 있으면 지운다"는 돌지 않는다. 그래도 랜딩 답은 이미 커플
+    // 조건으로 보냈으니 남길 이유가 없다.
+    rememberLanding("start", "next-second-half");
+    routes({
+      "GET /api/invitation/conditions": json(MISSING_CONDITIONS),
+      "PATCH /api/invitation/conditions": json(conditionsResponse({
+        conditions: { hopedYear: kstYear() + 1, hopedMonth: 10, region: null, guestCount: 200, timeLabel: null, startStage: "start" },
+        summary: null,
+        missing: ["region"],
+      })),
+    });
+    const { container } = await render(<LiveLounge />);
+    await click(buttonNamed(container, FIRST_CHAT_COPY.monthLabel(10)));
+    await click(buttonNamed(container, "부산"));
+    await click(buttonNamed(container, FIRST_CHAT_INPUT_COPY.guestChoiceLabel(200)));
+    await click(buttonNamed(container, FIRST_CHAT_COPY.confirm));
+    expect(mocks.push).toHaveBeenCalledWith("/wedding/halls");
+    expect(window.localStorage.getItem(FIRST_MEETING_STORAGE_KEY)).toBeNull();
+  });
+
+  it("아직 모른다고 했으면 다시 언제냐고 묻지 않고 마음에 둔 달을 고르게 한다(달은 다 보인다)", async () => {
+    rememberLanding("start", "unknown");
+    routes({ "GET /api/invitation/conditions": json(MISSING_CONDITIONS) });
+    const { container } = await render(<LiveLounge />);
+    expect(text(container)).toContain(FIRST_CHAT_CARRY_COPY.unknownWhen);
+    expect(text(container)).not.toContain(FIRST_CHAT_COPY.askWhen);
+    expect(monthLabels(container)).toEqual(ALL_MONTHS);
+  });
+
+  it("고칠게요는 랜딩에서 고른 시기 밖의 달도 고르게 원래 물음과 달 목록으로 돌아간다", async () => {
+    rememberLanding("booked", "next-second-half");
+    routes({ "GET /api/invitation/conditions": json(MISSING_CONDITIONS) });
+    const { container } = await render(<LiveLounge />);
+    expect(monthLabels(container)).toEqual(["9월", "10월", "11월", "12월"]);
+    await click(buttonNamed(container, FIRST_CHAT_COPY.edit));
+    expect(monthLabels(container)).toEqual(ALL_MONTHS);
+    expect(text(container)).toContain(FIRST_CHAT_COPY.askWhen);
+    // 단계는 그대로 이어 받은 채다.
+    expect(buttonNamed(container, FIRST_CHAT_COPY.stages[2].label).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("나중에 할게요로 건너뛰면 이 브라우저의 답을 남기지 않는다", async () => {
+    rememberLanding("start", "next-first-half");
+    routes({ "GET /api/invitation/conditions": json(MISSING_CONDITIONS) });
+    const { container } = await render(<LiveLounge />);
+    await click(buttonNamed(container, FIRST_CHAT_INPUT_COPY.later));
+    expect(window.localStorage.getItem(FIRST_MEETING_STORAGE_KEY)).toBeNull();
+  });
+
+  it("커플이 이미 저장한 값이 이긴다(확인된 값을 가입 전 답으로 덮지 않는다)", async () => {
+    rememberLanding("start", "next-first-half");
+    routes({
+      "GET /api/invitation/conditions": json(conditionsResponse({
+        conditions: { hopedYear: null, hopedMonth: null, region: null, guestCount: null, timeLabel: null, startStage: "booked" },
+        summary: null,
+        missing: ["month", "region", "guests"],
+      })),
+    });
+    const { container } = await render(<LiveLounge />);
+    expect(buttonNamed(container, FIRST_CHAT_COPY.stages[2].label).getAttribute("aria-pressed")).toBe("true");
+    expect(buttonNamed(container, FIRST_CHAT_COPY.stages[0].label).getAttribute("aria-pressed")).toBe("false");
+    // 단계는 이어 받지 않았으니 원래 인사다. 시기는 아직 정하지 않아 이어 받는다.
+    expect(text(container)).toContain(FIRST_CHAT_COPY.greeting);
+    expect(text(container)).toContain("내년 상반기라고 하셨죠. 몇 월이 좋으세요?");
+  });
+
+  it("기간(7일)이 지난 답은 쓰지 않고 지운다", async () => {
+    rememberLanding("researching", "next-first-half", Date.now() - 8 * 24 * 60 * 60 * 1000);
+    routes({ "GET /api/invitation/conditions": json(MISSING_CONDITIONS) });
+    const { container } = await render(<LiveLounge />);
+    expect(text(container)).toContain(FIRST_CHAT_COPY.greeting);
+    expect(buttonNamed(container, FIRST_CHAT_COPY.stages[1].label).getAttribute("aria-pressed")).toBe("false");
+    expect(monthLabels(container)).toEqual(ALL_MONTHS);
+    expect(window.localStorage.getItem(FIRST_MEETING_STORAGE_KEY)).toBeNull();
+  });
+
+  it("조건이 이미 다 있는 커플(먼저 정한 파트너)은 홈을 열고, 이어 받을 곳이 없으니 답을 지운다", async () => {
+    rememberLanding("start", "next-first-half");
+    routes();
+    const { container } = await render(<LiveLounge />);
+    expect(container.querySelector('[data-invitation-screen="chat"]')).toBeNull();
+    expect(window.localStorage.getItem(FIRST_MEETING_STORAGE_KEY)).toBeNull();
   });
 });

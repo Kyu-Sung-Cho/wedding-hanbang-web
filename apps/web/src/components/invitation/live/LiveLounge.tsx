@@ -6,10 +6,12 @@ import {
   ACTIVITY_COPY,
   ASK_CONDITIONS_COPY,
   EXAMPLE_HOME,
+  FIRST_CHAT_COPY,
   FIRST_CHAT_INPUT_COPY,
   HOME_COPY,
   HOME_STATE_COPY,
   INVITATION_REGIONS,
+  firstChatCarryOver,
   type FirstChatModel,
   type HomeModel,
   type InvitationActorLine,
@@ -17,6 +19,7 @@ import {
   type PreparationStartStage,
 } from "@hanbang/shared/invitation";
 
+import { clearFirstMeetingAnswers, readFirstMeetingAnswers } from "@/lib/amora/firstMeetingAnswers";
 import { requestProactiveCare } from "@/lib/care/requestProactiveCare";
 import { weddingPath } from "@/lib/weddingPaths";
 import { useAuthStore } from "@/stores/authStore";
@@ -117,6 +120,13 @@ export default function LiveLounge() {
   // 첫 대화를 저장하고 웨딩홀로 넘어가는 동안 첫 대화를 그대로 둔다(저장 직후 홈이 잠깐 비치지 않게).
   const [leavingFirstChat, setLeavingFirstChat] = useState(false);
   const conditionsMissing = Boolean(checkConditions && conditions.data && conditions.data.missing.length > 0);
+  const conditionsComplete = Boolean(checkConditions && conditions.data && conditions.data.missing.length === 0);
+
+  useEffect(() => {
+    // 조건이 이미 다 있는 커플이다(파트너가 먼저 정했을 수도 있다). 랜딩 첫 만남의 답을 이어 받을 첫 대화가 없으니
+    // 이 브라우저에 남기지 않는다.
+    if (conditionsComplete) clearFirstMeetingAnswers();
+  }, [conditionsComplete]);
 
   /** 건너뛴 것을 기억한다. 홈은 이 기억을 보고 첫 대화 대신 열린다. */
   function rememberSkip() {
@@ -241,13 +251,35 @@ function LiveFirstChat({
   const viewerName = useAuthStore((state) => state.profile?.name ?? null);
   const partnerName = useAuthStore((state) => state.partner?.name ?? null);
   const stored = conditions.data?.conditions ?? null;
-  const [stage, setStage] = useState<PreparationStartStage | null>(stored?.startStage ?? null);
+  // 랜딩 첫 만남에서 이 브라우저에 남긴 답(가입 전, `FirstMeeting`). 이 화면은 조건을 불러온 뒤 브라우저에서만 그려져
+  // 처음 그릴 때 한 번 읽는다. 저장된 커플 값이 있으면 그 칸은 저장된 값이 이긴다(확인된 값을 가입 전 답으로 덮지 않는다).
+  const [carry] = useState(() => {
+    const answers = readFirstMeetingAnswers();
+    return answers ? firstChatCarryOver(answers, Date.now()) : null;
+  });
+  const stageCarried = carry !== null && !stored?.startStage;
+  // 시기는 아직 달을 정하지 않았을 때만 이어 받는다. 이미 지난 시기면 `askWhen` 이 null 이라 원래 물음으로 묻는다.
+  const [timingCarry, setTimingCarry] = useState(() =>
+    carry !== null && carry.askWhen !== null && stored?.hopedMonth == null ? carry : null,
+  );
+  const [stage, setStage] = useState<PreparationStartStage | null>(
+    stored?.startStage ?? (stageCarried ? carry.stage : null),
+  );
   const [month, setMonth] = useState<number | null>(stored?.hopedMonth ?? null);
   const [region, setRegion] = useState<string | null>(stored?.region ?? null);
   const [guests, setGuests] = useState<number | null>(stored?.guestCount ?? null);
   const [notice, setNotice] = useState<{ tone: "status" | "error"; text: string } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const [year] = useState(() => stored?.hopedYear ?? defaultHopedYear());
+  const [defaultYear] = useState(() => stored?.hopedYear ?? defaultHopedYear());
+  const year = timingCarry?.year ?? defaultYear;
+  const carried =
+    stageCarried || timingCarry
+      ? {
+          greeting: stageCarried ? carry.greeting : FIRST_CHAT_COPY.greeting,
+          askWhen: timingCarry?.askWhen ?? null,
+          months: timingCarry?.months ?? null,
+        }
+      : undefined;
 
   const model: FirstChatModel = {
     year,
@@ -270,6 +302,8 @@ function LiveFirstChat({
       ...(stage ? { startStage: stage } : {}),
     });
     if (result.ok) {
+      // 랜딩의 답은 이제 커플 조건으로 저장됐다. 이 브라우저에 따로 남기지 않는다.
+      clearFirstMeetingAnswers();
       router.push(liveRoute("compare"));
       return;
     }
@@ -282,7 +316,15 @@ function LiveFirstChat({
     setRegion(null);
     setGuests(null);
     setNotice(null);
+    // 고치려는 사람이 랜딩에서 고른 시기 밖의 달도 고를 수 있게 원래 물음과 달 목록으로 돌아간다.
+    setTimingCarry(null);
     rootRef.current?.querySelector("[data-invitation-scroll]")?.scrollTo?.({ top: 0 });
+  }
+
+  /** 첫 대화를 건너뛰면 랜딩의 답도 남기지 않는다(같은 브라우저를 쓰는 다른 사람에게 남지 않게). */
+  function leaveWithout(next: () => void) {
+    clearFirstMeetingAnswers();
+    next();
   }
 
   return (
@@ -295,15 +337,16 @@ function LiveFirstChat({
         onPickMonth={setMonth}
         resolveRoute={liveRoute}
         backHref={liveRoute("home")}
-        onBack={onBack}
+        onBack={() => leaveWithout(onBack)}
         onConfirm={() => void confirm()}
         onEdit={edit}
-        onLater={onLater}
+        onLater={() => leaveWithout(onLater)}
         place={{ regions: REGION_CHOICES, region, guests, onPickRegion: setRegion, onPickGuests: setGuests }}
         confirmDisabled={!ready}
         confirmBusy={conditions.saving}
         notice={notice ? <LiveNotice tone={notice.tone}>{notice.text}</LiveNotice> : null}
         footer={<LiveFooter />}
+        carried={carried}
       />
     </div>
   );
