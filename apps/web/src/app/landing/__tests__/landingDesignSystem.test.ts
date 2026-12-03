@@ -57,10 +57,14 @@ const globals = stripComments(source("src/app/globals.css"));
 const layout = stripComments(source("src/app/layout.tsx"));
 const designMd = source("../../DESIGN.md");
 const startScreen = rendered("src/components/landing/redesign/StartScreen.tsx");
+const firstMeeting = rendered("src/components/landing/redesign/FirstMeeting.tsx");
 
 function landingDocument(): Document {
   return new DOMParser().parseFromString(renderToStaticMarkup(createElement(LandingPage)), "text/html");
 }
+
+/** 시작 화면의 카드(2026-12-03 구슬 시안부터 첫 만남 대화). */
+const startCard = (doc: Document) => doc.querySelector("section[data-first-meeting]");
 
 /** 파일 안의 모든 문자열·템플릿 리터럴. className 이 어디에 적혔든 한 곳으로 모은다. */
 const styleLiterals = (src: string) =>
@@ -151,10 +155,10 @@ describe("landing design system", () => {
     }
 
     // 정의되지 않은 변수나 폴백 달린 변수도 같은 사고다.
+    // (2026-12-03: 시작 화면이 자기 상자에서 정하던 `--start-squeeze` 는 구슬 시안 배치로 없어져 예외도 뺐다.)
     for (const [file, src] of surfaces) {
       for (const m of src.matchAll(/var\(\s*(--[a-z0-9-]+)\s*(,[^)]*)?\)/gu)) {
         expect(m[2], `${file}: ${m[0]} — var() 폴백은 토큰을 지나지 않는 값이다`).toBeUndefined();
-        if (m[1] === "--start-squeeze") continue; // 시작 화면이 자기 상자에서 정하는 길이 변수
         expect(globals, `${file}: ${m[1]} 이 globals.css 에 없다`).toContain(`${m[1]}:`);
       }
     }
@@ -207,13 +211,17 @@ describe("landing design system", () => {
     }
     expect(families, "세 글꼴 밖의 글꼴 유틸리티").toEqual([]);
 
-    // 렌더 결과: 첫 화면은 Noto Sans KR, 제목은 고운바탕, 로고는 Cormorant.
+    // 렌더 결과: 첫 화면은 Noto Sans KR, 아모라의 말은 고운바탕, 로고는 Cormorant.
+    // (2026-12-03 구슬 시안: 고운바탕 제목 자리에 아모라의 말이 온다. 페이지 제목 h1 은 로고 줄이다.)
     const doc = landingDocument();
     const h1 = doc.querySelector("h1");
     expect(h1?.closest(".font-inv-sans"), "첫 화면이 Noto Sans KR 위에 있지 않다").toBeTruthy();
-    expect(h1?.classList.contains("font-inv-serif"), "제목이 고운바탕이 아니다").toBe(true);
+    const said = [...(startCard(doc)?.querySelectorAll("p") ?? [])];
+    expect(said.length, "아모라의 말을 못 찾았다").toBeGreaterThan(0);
+    for (const line of said) expect(line.classList.contains("font-inv-serif"), "아모라의 말이 고운바탕이 아니다").toBe(true);
     const wordmark = [...doc.querySelectorAll("main span")].find((span) => span.textContent === "amora");
     expect(wordmark?.classList.contains("font-inv-numeral"), "로고가 Cormorant 가 아니다").toBe(true);
+    expect(wordmark?.parentElement, "로고가 페이지 제목 안에 있지 않다").toBe(h1);
     expect(doc.querySelector("footer")?.classList.contains("font-inv-sans"), "바닥글이 Noto Sans KR 이 아니다").toBe(true);
   });
 
@@ -251,7 +259,7 @@ describe("landing design system", () => {
 
     // 2026-11-18: 시작 화면 아래 섹션에 예시 화면이 들어와 <main> 전체가 아니라 시작 화면 상자 안을 센다.
     const doc = landingDocument();
-    const startFrame = doc.querySelector('section[aria-labelledby="start-title"]')?.parentElement;
+    const startFrame = startCard(doc)?.parentElement;
     expect(startFrame, "시작 화면 상자를 못 찾았다").toBeTruthy();
     const images = [...(startFrame?.querySelectorAll("img, picture, video, image") ?? [])];
     expect(images, "첫 화면의 그림이 보케 사진 한 장이 아니다").toHaveLength(1);
@@ -270,86 +278,79 @@ describe("landing design system", () => {
     expect(invitationPalette.blush).toBe("#F3E4E1");
   });
 
-  it("matches the artifact values at 390 × 844", () => {
-    // 2026-11-17 파운더 디자인 아티팩트(원문: 이 디자인 완전 같아야해). `Main.dc.html` 의 인라인
-    // 스타일을 그대로 옮겼는지 렌더 결과의 클래스로 본다.
+  it("matches the orb mockup values (2026-12-03) on the invitation design", () => {
+    // 2026-12-03 아모라 구슬 시안(파운더 "시안대로 시작"). 바탕·로고·카드 겉모습은 11-17 청첩장 디자인 그대로이고,
+    // 대화가 위로 자라므로 로고·오브를 올렸다(로고 64→46px, 오브 210→128px). 렌더 결과의 클래스로 본다.
     const doc = landingDocument();
-    const card = doc.querySelector('section[aria-labelledby="start-title"]');
+    const card = startCard(doc);
     const frame = card?.parentElement;
-    // 줄높이는 아티팩트처럼 기본값(normal)이다. 본문 1.6 을 물려받으면 "시작하기" 글자가 1px 위로 뜬다.
+    // 줄높이는 아티팩트처럼 기본값(normal)이다. 본문 1.6 을 물려받으면 알약 글자가 1px 위로 뜬다.
     expect(missingClasses(frame, ["relative", "h-[100svh]", "font-inv-sans", "leading-[normal]", "text-inv-ink"])).toEqual([]);
 
-    // 위: 64px 아래, 사이 4px. 로고 40px Cormorant 이탤릭 500 흰색 자간 0.01em,
-    // 한 줄 12px 자간 0.08em 흰색 90%.
+    // 위(페이지 제목): 46px 아래, 사이 4px. 로고 40px Cormorant 이탤릭 500 흰색 자간 0.01em,
+    // 한 줄 12px 자간 0.08em 흰색 90%. 들어오면 살짝 떠오른다.
     const top = frame?.children[1];
-    expect(missingClasses(top, ["absolute", "top-0", "flex-col", "items-center", "gap-1", "pt-[calc(64px_-_var(--start-squeeze)*0.4)]"])).toEqual([]);
+    expect(top?.tagName).toBe("H1");
+    expect(missingClasses(top, ["absolute", "top-0", "flex-col", "items-center", "gap-1", "pt-[46px]", "first-meeting-rise"])).toEqual([]);
     const [wordmark, tagline] = [...(top?.children ?? [])];
     expect(wordmark?.textContent).toBe("amora");
     expect(missingClasses(wordmark, ["font-inv-numeral", "text-[40px]", "font-medium", "italic", "tracking-[0.01em]", "text-inv-white"])).toEqual([]);
     expect(tagline?.textContent).toBe("두 사람의 웨딩 비서");
     expect(missingClasses(tagline, ["text-[12px]", "tracking-[0.08em]", "text-inv-white/90"])).toEqual([]);
 
-    // 오브: 위에서 210px, 150px, 차분한 모습.
+    // 오브: 위에서 128px, 150px, 처음에는 차분한 모습. 들어오면 피어난다.
     const orbRow = frame?.children[2];
-    expect(missingClasses(orbRow, ["absolute", "inset-x-0", "top-[calc(210px_-_var(--start-squeeze))]", "flex", "justify-center"])).toEqual([]);
+    expect(missingClasses(orbRow, ["absolute", "inset-x-0", "top-[128px]", "flex", "justify-center", "first-meeting-orb-in"])).toEqual([]);
     const orb = orbRow?.querySelector("svg");
     expect(orb?.getAttribute("width")).toBe("150");
     expect(orb?.getAttribute("data-amora-orb")).toBe("calm");
 
-    // 카드: 좌우·아래 12px, 흰색 86%, 24px 흐림, 반경 36px, 안쪽 32·26·22px, 사이 14px.
+    // 카드: 좌우·아래 12px, 흰색 86%, 24px 흐림, 반경 36px, 안쪽 위 26·옆 22·아래 20px, 사이 14px.
     expect(missingClasses(card, [
       "absolute", "inset-x-3", "bottom-3", "flex", "flex-col", "gap-3.5", "rounded-[36px]",
-      "bg-inv-white/86", "backdrop-blur-[24px]", "px-[26px]", "pt-8", "pb-[22px]",
+      "bg-inv-white/86", "backdrop-blur-[24px]", "px-[22px]", "pt-[26px]", "pb-5",
     ])).toEqual([]);
     expect(invitationRadius.sheet).toBe(36);
 
-    // 제목: 고운바탕 400, 27px(390px 에서), 줄 1.45, 자간 -0.01em. 두 줄.
-    const h1 = card?.querySelector("h1");
-    expect(missingClasses(h1, ["font-inv-serif", "font-normal", "leading-[1.45]", "tracking-[-0.01em]"])).toEqual([]);
-    const size = [...(h1?.classList ?? [])].find((token) => token.startsWith("text-[clamp("));
-    expect(size, "제목 크기를 못 찾았다").toBeTruthy();
-    const [min, preferred, max] = /clamp\(([\d.]+)px,([\d.]+)vw,([\d.]+)px\)/u.exec(size ?? "")?.slice(1).map(Number) ?? [];
-    expect(max, "제목이 27px 을 넘거나 못 미친다").toBe(27);
-    // 390px 에서 정확히 27px 이어야 한다 — 6.923vw 는 26.9997px 로 계산돼 한 끗 모자랐다(실측).
-    expect(Math.min(max, Math.max(min, (preferred * 390) / 100)), "390px 에서 27px 이 아니다").toBe(27);
+    // 한글은 낱말 단위로 줄을 바꾼다(웹 전체 규칙). 시작 화면 틀은 글자 단위라 카드가 되돌린다 — 안 되돌리면
+    // 390px 에서 "마음이"가 "마 / 음이"로 갈렸다(2026-12-03 실측).
+    expect(missingClasses(card, ["break-keep"])).toEqual([]);
 
-    // 본문: 15px 줄 1.7 #4E4852.
-    const body = card?.querySelector("p");
-    expect(missingClasses(body, ["text-[15px]", "leading-[1.7]", "text-inv-body"])).toEqual([]);
-    expect(invitationPalette.body).toBe("#4E4852");
-
-    // 시작하기: 먹색 알약 56px 반경 28px 16px 굵게, 위로 10px 더. 예시: 글자 링크 44px 14px 500.
-    const start = card?.querySelector('a[href="/wedding/chat"]');
-    expect(missingClasses(start, ["h-14", "rounded-[28px]", "text-[16px]", "font-bold", "bg-inv-ink", "text-inv-white", "mt-2.5"])).toEqual([]);
-    const example = card?.querySelector('a[href="/example"]');
-    expect(missingClasses(example, ["h-11", "text-[14px]", "font-medium", "text-inv-ink", "hover:text-inv-muted"])).toEqual([]);
-    expect(start?.compareDocumentPosition(example!) ?? 0, "예시가 시작하기보다 앞에 있다").toBe(4);
+    // 아모라의 말: 고운바탕 19px 줄 1.5 자간 -0.01em. 대화 칸은 사이 10px 이고 넘치면 대화 칸만 넘긴다.
+    const thread = card?.querySelector('[aria-live="polite"]');
+    expect(missingClasses(thread, ["flex", "min-h-0", "flex-col", "gap-2.5", "overflow-y-auto", "scrollbar-hide"])).toEqual([]);
+    for (const line of card?.querySelectorAll("p") ?? []) {
+      expect(missingClasses(line, ["font-inv-serif", "text-[19px]", "leading-[1.5]", "tracking-[-0.01em]"])).toEqual([]);
+    }
+    // 사람 답(돌빛 말풍선, 반경 20)과 칩·링크의 값은 대화가 흘러야 그려진다. `FirstMeeting.test.tsx` 가 본다.
+    expect(firstMeeting).toContain("max-w-[82%] self-end rounded-[20px] bg-inv-stone px-3.5 py-[9px] text-[14px] leading-[1.5]");
+    expect(invitationRadius.bubble).toBe(20);
+    expect(invitationPalette.ink).toBe("#1E1C22");
   });
 
-  it("keeps the artifact positions until the viewport is too short, then pulls the top up", () => {
-    // 아티팩트 틀은 844px 전화기 화면이고 브라우저의 첫 화면은 그보다 짧다. 시작 화면은 카드를
-    // 아래에 붙인 채 위쪽(로고 여백·오브 위치)만 당긴다. 그 식을 그대로 옮겨 숫자로 잰다.
-    const squeeze = (height: number, threshold: number) => Math.min(100, Math.max(0, threshold - height));
-    expect(startScreen).toContain("[--start-squeeze:clamp(0px,749px_-_100svh,100px)]");
-    expect(startScreen).toContain("md:[--start-squeeze:clamp(0px,777px_-_100svh,100px)]");
+  it("keeps the growing card below the orb at every viewport height", () => {
+    // 카드는 아래에 붙어 대화만큼 위로 자란다. 위 끝은 오브 아래 16px 에서 멈추고 그 위로는 대화 칸만 넘긴다
+    // (`max-h-[calc(100%_-_306px)]`, 넓은 화면은 아래 여백 40px 이라 334px). 짧은 화면도 같은 식이다.
     expect(startScreen).toContain("min-h-[649px]");
     expect(startScreen).toContain("md:min-h-[677px]");
+    expect(startScreen, "옛 높이 당기기 변수가 남았다").not.toContain("--start-squeeze");
+    expect(firstMeeting).toContain("top-[128px]");
+    expect(firstMeeting).toContain("max-h-[calc(100%_-_306px)]");
+    expect(firstMeeting).toContain("md:max-h-[calc(100%_-_334px)]");
 
-    // 844px(아티팩트 틀)와 749px 이상에서는 아티팩트 값 그대로다.
-    for (const height of [844, 932, 749]) {
-      expect(64 - squeeze(height, 749) * 0.4, `${height}px 에서 로고 여백이 64px 이 아니다`).toBe(64);
-      expect(210 - squeeze(height, 749), `${height}px 에서 오브가 210px 이 아니다`).toBe(210);
-    }
-    // 카드(390px 폭에서 약 361px)는 아래 12px 에 붙는다. 그보다 짧은 화면에서도 오브와
-    // 카드 사이가 16px 아래로 줄지 않는다. 649px 아래로는 화면이 길어져 같은 배치를 유지한다.
-    const CARD = 361;
-    for (const height of [748, 720, 700, 667, 649, 600, 560]) {
-      const frame = Math.max(height, 649);
-      const orbBottom = 210 - squeeze(frame, 749) + 150;
-      const cardTop = frame - 12 - CARD;
-      expect(cardTop - orbBottom, `${height}px 에서 카드가 오브를 덮는다`).toBeGreaterThanOrEqual(15.9);
-      const wordBlockBottom = 64 - squeeze(frame, 749) * 0.4 + 70;
-      expect(210 - squeeze(frame, 749) - wordBlockBottom, `${height}px 에서 오브가 로고와 겹친다`).toBeGreaterThanOrEqual(15.9);
+    const ORB_TOP = 128;
+    const ORB = 150;
+    const GAP = 16;
+    for (const [bottom, reserve, minHeight] of [[12, 306, 649], [40, 334, 677]] as const) {
+      expect(reserve, "남겨 두는 높이가 오브·틈·아래 여백의 합이 아니다").toBe(ORB_TOP + ORB + GAP + bottom);
+      for (const viewport of [932, 844, 812, 740, 700, 667, 649, 600, 560]) {
+        const frame = Math.max(viewport, minHeight);
+        // 가장 크게 자랐을 때의 카드 위 끝.
+        const cardTop = frame - bottom - (frame - reserve);
+        expect(cardTop - (ORB_TOP + ORB), `${viewport}px 에서 카드가 오브를 덮는다`).toBeGreaterThanOrEqual(GAP);
+        // 다 자란 카드에도 대화 칸이 남는다(안쪽 46px + 링크 두 개 104px + 사이 14px 를 빼고 두 줄 넘게).
+        expect(frame - reserve - 46 - 104 - 14, `${viewport}px 에서 대화 칸이 없다`).toBeGreaterThan(2 * 29);
+      }
     }
   });
 
@@ -357,10 +358,10 @@ describe("landing design system", () => {
     // 2026-11-17 파운더 디자인 아티팩트(원문: 이 디자인 완전 같아야해): 넓은 화면도 같은 구성이다.
     // 사진이 화면 전체를 덮고, 로고·오브는 가운데, 카드는 너비 440px 로 가운데 아래.
     const doc = landingDocument();
-    const card = doc.querySelector('section[aria-labelledby="start-title"]');
+    const card = startCard(doc);
     expect(missingClasses(card, ["mx-auto", "max-w-[440px]", "md:bottom-10"])).toEqual([]);
     // 넓은 화면에서 다른 구성(여러 단·다른 순서)을 만들지 않는다.
-    for (const literal of styleLiterals(startScreen)) {
+    for (const literal of [...styleLiterals(startScreen), ...styleLiterals(firstMeeting)]) {
       expect(literal, "시작 화면이 넓은 화면에서 단을 나눈다").not.toMatch(/(?:^|\s)(?:\w+:)?(?:grid-cols-|columns-|flex-row)/u);
     }
   });
@@ -374,15 +375,20 @@ describe("landing design system", () => {
     }
     const tracked = rendered("src/components/landing/redesign/TrackedLandingLink.tsx");
     expect(tracked, "계측 링크가 공유 Button 을 쓰지 않는다").toMatch(/import Button from "@\/components\/ui\/Button"/u);
-    for (const file of ["StartScreen.tsx", "LandingAccountActions.tsx"]) {
+    for (const file of ["StartScreen.tsx", "FirstMeeting.tsx", "LandingAccountActions.tsx"]) {
       const src = components.find(([name]) => name === file)?.[1] ?? "";
-      expect(src, `${file}: 알약을 손으로 칠한다`).not.toMatch(/rounded-\[(?:28|22|17)px\]|bg-inv-ink/u);
+      expect(src.length, `${file} 를 못 읽었다`).toBeGreaterThan(200);
+      expect(src, `${file}: 알약을 손으로 칠한다`).not.toMatch(/rounded-\[(?:28|22|21|17)px\]|bg-inv-ink|border-inv-chip-line/u);
     }
+    // 첫 만남의 칩은 첫 대화의 칩과 같은 공유 알약(42px 테두리)이다.
+    expect(firstMeeting).toMatch(/<Button[\s\S]{0,80}?variant="outline"[\s\S]{0,40}?size="pill-42"/u);
   });
 
   it("keeps entry controls keyboard accessible", () => {
     const doc = landingDocument();
-    for (const href of ["/wedding/chat", "/example", "/login?redirect=%2Fwedding%2Fchat"]) {
+    // 서버가 그린 첫 화면에는 첫 만남의 행동이 아직 없다(칩을 다 골라야 나온다). 그래서 여기 잡히는 시작하기·예시는
+    // 마무리의 두 행동이다. 2026-12-03 파운더 승인(원문 "권함대로")부터 마무리 시작하기는 첫 대화로 간다.
+    for (const href of ["/wedding/lounge?conditions=1", "/example", "/login?redirect=%2Fwedding%2Fchat"]) {
       const link = doc.querySelector<HTMLAnchorElement>(`a[href="${href}"]`);
       expect(link, href).toBeTruthy();
       expect(link?.getAttribute("tabindex")).not.toBe("-1");

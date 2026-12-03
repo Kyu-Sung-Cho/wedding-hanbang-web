@@ -64,6 +64,11 @@ type InvitationFirstChatProps = {
   notice?: ReactNode;
   /** 실제 커플: 스크롤 칸 맨 아래(다른 화면으로 가는 링크, AI 서비스 고지). */
   footer?: ReactNode;
+  /**
+   * 실제 커플: 랜딩 첫 만남에서 이어 받은 말(2026-12-03). 주면 첫 인사가 준비 단계를 다시 묻지 않고, 달 고르기 위의
+   * 물음과 고를 수 있는 달을 랜딩에서 고른 시기로 좁힌다(`firstChatCarryOver`). null 인 칸은 원래 문장·목록이다.
+   */
+  carried?: { greeting: string; askWhen: string | null; months: readonly number[] | null };
   className?: string;
 };
 
@@ -163,9 +168,13 @@ export default function InvitationFirstChat({
   confirmBusy = false,
   notice,
   footer,
+  carried,
   className,
 }: InvitationFirstChatProps) {
   const answer = FIRST_CHAT_COPY.stages.find((option) => option.id === stage)?.answer ?? null;
+  const greeting = carried?.greeting ?? FIRST_CHAT_COPY.greeting;
+  const askWhen = carried?.askWhen ?? FIRST_CHAT_COPY.askWhen;
+  const monthChoices: readonly number[] = carried?.months ?? FIRST_CHAT_COPY.months;
   // 예시 커플은 모델의 답을, 실제 커플은 둘 다 고른 뒤의 답을 쓴다.
   const region = place ? place.region : model.region;
   const guests = place ? place.guests : model.guests;
@@ -218,7 +227,7 @@ export default function InvitationFirstChat({
       </header>
 
       <div data-invitation-scroll className={cx("flex flex-col gap-[18px] px-[22px] py-3", INVITATION_SCROLL_MIDDLE)}>
-        <p className={AMORA_LINE}>{FIRST_CHAT_COPY.greeting}</p>
+        <p className={AMORA_LINE}>{greeting}</p>
         <div className="flex flex-wrap gap-2">
           {FIRST_CHAT_COPY.stages.map((option) => {
             const on = option.id === stage;
@@ -239,14 +248,14 @@ export default function InvitationFirstChat({
         </div>
         {answer ? <div className={PERSON_BUBBLE}>{answer}</div> : null}
 
-        <p className={AMORA_LINE}>{FIRST_CHAT_COPY.askWhen}</p>
+        <p className={AMORA_LINE}>{askWhen}</p>
         <div className="flex flex-col gap-3.5 rounded-[24px] bg-inv-paper px-[18px] pt-[18px] pb-4 shadow-[inset_0_0_0_1px_#EEEAE6]">
           <div className="flex items-baseline justify-between">
             <span className="font-inv-numeral text-[30px] leading-none font-medium">{model.year}</span>
             <span className="text-[12px] text-inv-muted">{FIRST_CHAT_COPY.monthsNote}</span>
           </div>
           <div className="grid grid-cols-4 gap-1.5">
-            {FIRST_CHAT_COPY.months.map((option) => {
+            {monthChoices.map((option) => {
               const on = option === month;
               return (
                 <Button

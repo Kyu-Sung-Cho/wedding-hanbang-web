@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { START_COPY } from "@hanbang/shared/invitation";
+import { FIRST_CHAT_CARRY_COPY, FIRST_MEETING_COPY, START_COPY } from "@hanbang/shared/invitation";
 import { landingContent } from "@/components/landing/redesign/landingContent";
 
 import LandingPage, { generateMetadata } from "../page";
@@ -164,7 +164,21 @@ describe("곧 열리는 기능을 알아보는 정규식", () => {
 describe("랜딩은 곧 열리는 기능을 꼬리표 없이 말하지 않는다", () => {
   it("첫 화면 정본과 검색·공유 문구는 그 둘을 말하지 않는다", () => {
     // 첫 화면(웹 랜딩과 앱 시작 화면)에는 꼬리표를 달 자리가 없다.
-    for (const value of Object.values(START_COPY).flat()) {
+    // 2026-12-03 구슬 시안: 첫 화면의 아모라 대화(`FIRST_MEETING_COPY`)와 가입 뒤 첫 대화가 이어 받으며 하는 말
+    // (`FIRST_CHAT_CARRY_COPY`)도 꼬리표 없는 자리다.
+    const firstMeeting = [
+      ...FIRST_MEETING_COPY.greeting,
+      ...Object.values(FIRST_MEETING_COPY.stageReplies).flat(),
+      ...FIRST_MEETING_COPY.timings.flatMap((option) => [option.label, option.answer]),
+      FIRST_MEETING_COPY.closeKnown,
+      FIRST_MEETING_COPY.closeUnknown,
+      FIRST_MEETING_COPY.handoff,
+      FIRST_MEETING_COPY.continue,
+      FIRST_CHAT_CARRY_COPY.greeting,
+      FIRST_CHAT_CARRY_COPY.unknownWhen,
+      FIRST_CHAT_CARRY_COPY.askMonth("내년 상반기"),
+    ];
+    for (const value of [...Object.values(START_COPY).flat(), ...firstMeeting]) {
       expect(value, `첫 화면 정본이 곧 열리는 기능을 말한다: ${value}`).not.toMatch(CLAIM);
     }
     const metadata = generateMetadata();
@@ -236,7 +250,8 @@ describe("랜딩은 곧 열리는 기능을 꼬리표 없이 말하지 않는다
     const holders = [...doc.querySelectorAll("[data-landing-soon]")];
     // 곧 열리는 화면 하나(웨딩홀 비교와 문의 글 준비) + 단계 하나 + 넓은 화면 그림 하나.
     expect(holders.length, "곧 열리는 그릇 수가 달라졌다").toBe(3);
-    const startFrame = doc.querySelector('section[aria-labelledby="start-title"]')?.parentElement;
+    // 2026-12-03: 시작 카드는 첫 만남 대화다(구슬 시안). 대화 문장 정본은 위 "첫 화면 정본" 검사가 따로 본다.
+    const startFrame = doc.querySelector("section[data-first-meeting]")?.parentElement;
     expect(startFrame, "시작 화면 상자를 못 찾았다").toBeTruthy();
     expect(startFrame!.querySelector("[data-landing-soon]"), "시작 화면에 곧 열리는 기능이 들어갔다").toBeNull();
     expect(CLAIM.test(flat(startFrame!.textContent)), "시작 화면이 곧 열리는 기능을 말한다").toBe(false);

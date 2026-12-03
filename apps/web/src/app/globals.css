@@ -1067,6 +1067,13 @@ p, span, div, li, h1, h2, h3, h4, h5, h6 {
   .animate-guide-shimmer {
     animation: none;
   }
+
+  /* 랜딩 첫 만남: 움직임 줄이기면 로고·오브·칩·말풍선이 움직이지 않고 그 자리에 바로 있다(아래 첫 만남 절). */
+  .first-meeting-rise,
+  .first-meeting-orb-in,
+  .first-meeting-pop {
+    animation: none;
+  }
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -1089,7 +1096,9 @@ p, span, div, li, h1, h2, h3, h4, h5, h6 {
 }
 
 .amora-orb .amora-orb-layer,
-.amora-orb .amora-orb-halo {
+.amora-orb .amora-orb-halo,
+.amora-orb .amora-orb-body,
+.amora-orb .amora-orb-ripple {
   transform-box: view-box;
   transform-origin: 100px 100px;
 }
@@ -1106,6 +1115,34 @@ p, span, div, li, h1, h2, h3, h4, h5, h6 {
   .amora-orb .amora-orb-halo {
     animation: none;
   }
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * 랜딩 첫 만남 — 2026-12-03 아모라 구슬 시안(파운더 "시안대로 시작").
+ * 들어오면 로고가 살짝 떠오르고 오브가 피어난 뒤, 아모라가 말을 걸고 칩과 답이 하나씩 올라온다.
+ * 크기(transform)와 투명도만 움직이고 끝이 부드럽게 멈춘다. 길이는 DESIGN.md 의 medium(300-450ms) 안이다.
+ * 움직임 줄이기 설정이면 위 첫 reduced-motion 블록이 셋 다 끈다(그 자리에 바로 있다).
+ * ───────────────────────────────────────────────────────────── */
+@keyframes first-meeting-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes first-meeting-orb-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+
+.first-meeting-rise {
+  animation: first-meeting-rise 450ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.first-meeting-orb-in {
+  animation: first-meeting-orb-in 450ms cubic-bezier(0.4, 0, 0.2, 1) 120ms both;
+}
+
+.first-meeting-pop {
+  animation: first-meeting-rise 300ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 /* ─────────────────────────────────────────────────────────────
