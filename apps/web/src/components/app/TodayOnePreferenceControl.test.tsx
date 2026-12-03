@@ -152,7 +152,7 @@ describe("TodayOnePreferenceControl", () => {
 
     expect(toggle?.getAttribute("aria-checked")).toBe("false");
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-      "기존 설정은 그대로예요",
+      "원래 설정은 그대로예요",
     );
   });
 

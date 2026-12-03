@@ -37,6 +37,7 @@ import {
   ACCOUNT_DELETION_EMAIL_REQUEST_LABEL,
   ACCOUNT_DELETION_FACTS,
 } from "@hanbang/shared";
+import { AMORA_PERMISSION_COPY } from "@hanbang/shared/amora-permissions";
 import { supabase } from "@/lib/supabase";
 import { signOut } from "@/lib/auth";
 import { apiFetch, apiFetchForExpectedUser, apiFetchForExpectedUserQuiet } from "@/lib/api";
@@ -938,8 +939,8 @@ export default function SettingsScreen() {
           <View style={styles.divider} />
           <ActionRow
             icon={<ShieldCheck size={18} color={colors.noir[800]} />}
-            title="아모라가 하는 일"
-            description="혼자 하는 일과 물어보고 하는 일, 하지 않는 일을 보고 알림과 기억을 정해요"
+            title={AMORA_PERMISSION_COPY.title}
+            description={AMORA_PERMISSION_COPY.entryDescription}
             onPress={() => router.push("/settings/amora-permissions" as const)}
           />
           <View style={styles.divider} />

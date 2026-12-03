@@ -1,5 +1,7 @@
 export declare const AMORA_PERMISSION_COPY: {
   readonly title: string;
+  /** 설정 첫 화면에서 이 화면으로 가는 줄의 설명(웹·앱 공용) */
+  readonly entryDescription: string;
   readonly intro: string;
   readonly sections: { readonly auto: string; readonly ask: string; readonly never: string };
   readonly askNote: string;

@@ -10,7 +10,7 @@ test("인터넷 찾기와 맡은 일이 꺼져 있으면 그 줄은 없다", () 
   assert.deepEqual(table, {
     auto: ["준비 기록 읽기", "표와 요약 만들기", "글 초안 쓰기"],
     ask: ["예산과 일정, 할 일, 조건 저장하기", "문의 편지 확정하기"],
-    never: ["업체에 직접 보내기", "두 분 계정으로 로그인하기", "결제하거나 예약 확정하기", "시키지 않은 연락하기"],
+    never: ["업체에 직접 보내기", "두 분 계정으로 로그인하기", "결제하거나 예약 확정하기", "허락 없이 먼저 연락하기"],
   });
   assert.deepEqual(buildAmoraPermissionTable({ webSearch: "yes", agentTasks: 1 }), table);
 });
@@ -31,6 +31,7 @@ test("화면 문장에 줄표와 금지 낱말이 없다", () => {
   const sentences = [
     ...Object.values(all).flat(),
     AMORA_PERMISSION_COPY.title,
+    AMORA_PERMISSION_COPY.entryDescription,
     AMORA_PERMISSION_COPY.intro,
     AMORA_PERMISSION_COPY.askNote,
     AMORA_PERMISSION_COPY.neverNote,
@@ -42,4 +43,11 @@ test("화면 문장에 줄표와 금지 낱말이 없다", () => {
   for (const sentence of sentences) {
     assert.doesNotMatch(sentence, /—|–|플래너|파트너|베타|·/, sentence);
   }
+});
+
+test("파운더가 승인한 문장 그대로다(D-12, 2026-12-03 「고친 안으로」)", () => {
+  assert.equal(AMORA_PERMISSION_COPY.entryDescription, "아모라가 어디까지 알아서 하는지 보고 알림과 기억을 정해요");
+  assert.equal(AMORA_PERMISSION_COPY.intro, "아모라가 어디까지 알아서 하고 언제 물어보는지 정해 두었어요.");
+  assert.equal(AMORA_PERMISSION_COPY.askNote, "카드를 한 번 눌러야 저장돼요. 한 사람이 바꾸면 상대에게 알림이 가요.");
+  assert.deepEqual(AMORA_PERMISSION_COPY.sections, { auto: "알아서 해요", ask: "물어보고 해요", never: "하지 않아요" });
 });

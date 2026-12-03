@@ -16,7 +16,7 @@ export const AMORA_PUSH_ROW_COPY = {
   off: "아모라가 정리한 게 있을 때 폰으로 알려 드려요. 켜기는 웨딩한방 앱의 설정에서 해요.",
   on: "켜져 있어요. 하루 두 번까지, 오전 9시부터 오후 8시 전까지만 가요.",
   turnOff: "끄기",
-  saveError: "설정을 저장하지 못했어요. 기존 설정은 그대로예요.",
+  saveError: "설정을 저장하지 못했어요. 원래 설정은 그대로예요.",
 } as const;
 
 type Payload = { available: boolean; enabled: boolean; consentedAt: string | null };

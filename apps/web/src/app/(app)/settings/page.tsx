@@ -58,6 +58,7 @@ import {
 } from "@/lib/couples/pendingInvite";
 import { buildNeutralPreparationSpaceSubmission } from "@/lib/onboarding/neutralPreparationSpace";
 import { ACCOUNT_DELETION_FACTS } from "@hanbang/shared/constants";
+import { AMORA_PERMISSION_COPY } from "@hanbang/shared/amora-permissions";
 import {
   COUPLE_INVITE_CODE_MAX_LENGTH,
   COUPLE_INVITE_CODE_PLACEHOLDER,
@@ -1483,9 +1484,9 @@ export default function SettingsPage() {
             <ShieldCheck className="h-5 w-5 text-white" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[17px] font-medium text-[var(--hb-text-strong)]">아모라가 하는 일</span>
+            <span className="block text-[17px] font-medium text-[var(--hb-text-strong)]">{AMORA_PERMISSION_COPY.title}</span>
             <span className="mt-0.5 block text-sm font-light leading-relaxed text-[var(--hb-text-muted)]">
-              혼자 하는 일과 물어보고 하는 일, 하지 않는 일을 보고 알림과 기억을 정해요
+              {AMORA_PERMISSION_COPY.entryDescription}
             </span>
           </span>
           <ChevronRight className="h-5 w-5 flex-shrink-0 text-[var(--hb-text-muted)]" />

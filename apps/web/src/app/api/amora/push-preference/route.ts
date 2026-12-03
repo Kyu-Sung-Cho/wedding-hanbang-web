@@ -101,11 +101,11 @@ export async function PUT(request: Request) {
     const { data, error } = await opened.supabase.rpc("set_amora_push_preference", { p_enabled: parsed.enabled });
     const preference = error ? null : parsePreference(data);
     if (!preference || preference.enabled !== parsed.enabled) {
-      return response({ error: "설정을 저장하지 못했어요. 기존 설정은 그대로예요." }, 503);
+      return response({ error: "설정을 저장하지 못했어요. 원래 설정은 그대로예요." }, 503);
     }
     const payload: AmoraPushPreferencePayload = { available, ...preference };
     return response(payload);
   } catch {
-    return response({ error: "설정을 저장하지 못했어요. 기존 설정은 그대로예요." }, 500);
+    return response({ error: "설정을 저장하지 못했어요. 원래 설정은 그대로예요." }, 500);
   }
 }

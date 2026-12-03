@@ -17,18 +17,21 @@ const ROWS = Object.freeze([
   { section: "never", id: "send_vendor", text: "업체에 직접 보내기" },
   { section: "never", id: "login", text: "두 분 계정으로 로그인하기" },
   { section: "never", id: "pay", text: "결제하거나 예약 확정하기" },
-  { section: "never", id: "contact", text: "시키지 않은 연락하기" },
+  { section: "never", id: "contact", text: "허락 없이 먼저 연락하기" },
 ]);
 
+// 2026-12-03 파운더 승인(D-12, 원문 "고친 안으로"). 세 갈래를 한 문장에 늘어놓지 않고 "알아서"로 칸 이름과 맞췄다.
 export const AMORA_PERMISSION_COPY = Object.freeze({
   title: "아모라가 하는 일",
-  intro: "아모라가 혼자 하는 일, 물어보고 하는 일, 하지 않는 일을 정해 두었어요.",
+  /** 설정 첫 화면에서 이 화면으로 가는 줄의 설명. 웹·앱 설정이 이 값을 함께 쓴다. */
+  entryDescription: "아모라가 어디까지 알아서 하는지 보고 알림과 기억을 정해요",
+  intro: "아모라가 어디까지 알아서 하고 언제 물어보는지 정해 두었어요.",
   sections: Object.freeze({
     auto: "알아서 해요",
     ask: "물어보고 해요",
     never: "하지 않아요",
   }),
-  askNote: "카드를 한 번 눌러야 반영돼요. 한 사람이 바꾸면 상대에게 알림이 가요.",
+  askNote: "카드를 한 번 눌러야 저장돼요. 한 사람이 바꾸면 상대에게 알림이 가요.",
   neverNote: "업체에 보내는 일은 두 분이 직접 해요.",
   controlsTitle: "알림과 기억",
   memoryLink: "아모라가 기억하는 것 보기",

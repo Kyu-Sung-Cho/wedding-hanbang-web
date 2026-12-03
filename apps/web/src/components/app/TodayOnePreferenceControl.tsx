@@ -176,13 +176,13 @@ export default function TodayOnePreferenceControl() {
       });
       const payload = parsePayload(await response.json().catch(() => null));
       if (!response.ok || !payload?.available) {
-        setError("설정을 저장하지 못했어요. 기존 설정은 그대로예요.");
+        setError("설정을 저장하지 못했어요. 원래 설정은 그대로예요.");
         return;
       }
       preferenceCache.delete(userId);
       setView({ kind: "ready", preference: payload.preference });
     } catch {
-      setError("설정을 저장하지 못했어요. 기존 설정은 그대로예요.");
+      setError("설정을 저장하지 못했어요. 원래 설정은 그대로예요.");
     } finally {
       setSaving(null);
     }

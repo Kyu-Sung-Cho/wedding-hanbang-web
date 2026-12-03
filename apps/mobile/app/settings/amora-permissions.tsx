@@ -44,12 +44,12 @@ export default function AmoraPermissionsScreen() {
         ))}
 
         <Text style={styles.controlsTitle} accessibilityRole="header">{copy.controlsTitle}</Text>
+        {/* 세 칸은 서버가 보낼 수 없으면 아무것도 그리지 않는다. 기억 줄과 한 카드에 두어야 스위치가 꺼진 동안
+            빈 카드가 남지 않는다(웹 화면도 같은 묶음이다). */}
         <Surface style={styles.card}>
           <AmoraPushPreferenceControl />
           <TodayOnePreferenceControl />
           <AmoraCarePreferenceControl />
-        </Surface>
-        <Surface style={styles.card}>
           <ActionRow
             icon={<BrainCircuit size={18} color={colors.noir[800]} />}
             title={copy.memoryLink}

@@ -134,13 +134,13 @@ export default function AmoraCarePreferenceControl({
       const preference = response.ok ? parseCarePreferencePayload(payload) : null;
       if (!preference) {
         setView({ kind: "ready", ownerUserId, preference: previous });
-        setActionError(serverMessage(payload, "설정을 저장하지 못했어요. 기존 설정은 그대로예요."));
+        setActionError(serverMessage(payload, "설정을 저장하지 못했어요. 원래 설정은 그대로예요."));
         return;
       }
       setView({ kind: "ready", ownerUserId, preference });
     } catch {
       setView({ kind: "ready", ownerUserId, preference: previous });
-      setActionError("설정을 저장하지 못했어요. 기존 설정은 그대로예요.");
+      setActionError("설정을 저장하지 못했어요. 원래 설정은 그대로예요.");
     } finally {
       setSaving(false);
     }
