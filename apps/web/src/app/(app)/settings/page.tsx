@@ -49,6 +49,7 @@ import { formatLoungeWon } from "@/lib/amora/loungeSummary";
 import { CONTACT } from "@/lib/constants/contact";
 import { formatWeddingBudgetCeiling, parseWeddingBudgetManwonInput } from "@/lib/weddingBudget";
 import TodayOnePreferenceControl from "@/components/app/TodayOnePreferenceControl";
+import AmoraCarePreferenceControl from "@/components/app/AmoraCarePreferenceControl";
 import InviteCodePanel from "@/components/invite/InviteCodePanel";
 import Button from "@/components/ui/Button";
 import {
@@ -57,6 +58,7 @@ import {
 } from "@/lib/couples/pendingInvite";
 import { buildNeutralPreparationSpaceSubmission } from "@/lib/onboarding/neutralPreparationSpace";
 import { ACCOUNT_DELETION_FACTS } from "@hanbang/shared/constants";
+import { AMORA_PERMISSION_COPY } from "@hanbang/shared/amora-permissions";
 import {
   COUPLE_INVITE_CODE_MAX_LENGTH,
   COUPLE_INVITE_CODE_PLACEHOLDER,
@@ -264,6 +266,8 @@ export default function SettingsPage() {
   const preferenceRequest = useRef<object | null>(null);
   const [revokingLegacyCareConsent, setRevokingLegacyCareConsent] = useState(false);
   const [legacyCareConsentError, setLegacyCareConsentError] = useState("");
+  // 켤 수 있는 경로가 있으면 새 설정 칸이 켜기와 끄기를 함께 맡는다. 그때는 예전 해제 칸을 숨긴다.
+  const [careControlAvailable, setCareControlAvailable] = useState(false);
 
   // 인증 스토어는 창 포커스마다 couple/partner 를 같은 내용의 새 객체로 갈아끼운다.
   // 객체를 deps 에 두면 그때마다 코드를 지우고 다시 불러 초대 카드가 깜빡이므로,
@@ -1412,8 +1416,11 @@ export default function SettingsPage() {
         </div>
 
         {!isDemo && <TodayOnePreferenceControl />}
+        {!isDemo && (
+          <AmoraCarePreferenceControl onAvailabilityChange={setCareControlAvailable} />
+        )}
 
-        {hasLegacyCareConsent && (
+        {hasLegacyCareConsent && !careControlAvailable && (
           <div className="mt-5 border-t border-[#E8E0D8] px-5 pt-5">
             <p className="text-[17px] font-medium text-[var(--hb-text-strong)]">이전 이메일 수신 동의</p>
             <p className="mt-1 text-sm font-light leading-relaxed text-[var(--hb-text-muted)]">
@@ -1458,6 +1465,29 @@ export default function SettingsPage() {
           <span className="hidden items-center gap-1 text-xs font-medium text-[var(--hb-success)] sm:flex">
             <ShieldCheck className="h-4 w-4" />
             나만 적용
+          </span>
+          <ChevronRight className="h-5 w-5 flex-shrink-0 text-[var(--hb-text-muted)]" />
+        </Link>
+      </motion.div>
+
+      {/* 아모라가 하는 일(25장 3절 허락 규칙) */}
+      <motion.div
+        {...fadeIn}
+        transition={{ duration: 0.5, delay: 0.12 }}
+        className="mb-6 overflow-hidden rounded-[6px] border border-[var(--hb-hairline)] bg-white"
+      >
+        <Link
+          {...weddingLinkProps("/settings/amora-permissions")}
+          className="flex min-h-24 items-center gap-4 px-6 py-5 transition-colors hover:bg-[var(--hb-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#8F6662]"
+        >
+          <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[6px] bg-[#8F6662] shadow-[var(--shadow-raised)]">
+            <ShieldCheck className="h-5 w-5 text-white" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[17px] font-medium text-[var(--hb-text-strong)]">{AMORA_PERMISSION_COPY.title}</span>
+            <span className="mt-0.5 block text-sm font-light leading-relaxed text-[var(--hb-text-muted)]">
+              {AMORA_PERMISSION_COPY.entryDescription}
+            </span>
           </span>
           <ChevronRight className="h-5 w-5 flex-shrink-0 text-[var(--hb-text-muted)]" />
         </Link>

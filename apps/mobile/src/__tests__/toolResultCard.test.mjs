@@ -146,7 +146,8 @@ test("화면이 카드를 그리고 서버에 그릴 수 있는 도구를 알린
   const declaration = chatSource.match(/const MOBILE_RENDERED_TOOLS = \[([^\]]*)\] as const;/u)?.[1] ?? "";
   const rendered = [...declaration.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
   // 찾아보기 카드 둘(2026-11-20 D-85, `WebLookupCards.tsx`)은 장소 검색 바로 뒤에 선언한다.
-  assert.deepEqual(rendered, ["search_nearby_places", "search_web", "read_page", ...TOOL_RESULT_CARD_TOOLS]);
+  // 2026-11-20: 맡은 일 시작 카드(`offer_amora_task` → `AmoraTaskOfferCard`)는 영수증이 아니라 따로 그린다.
+  assert.deepEqual(rendered, ["search_nearby_places", "search_web", "read_page", ...TOOL_RESULT_CARD_TOOLS, "offer_amora_task"]);
   for (const name of ["update_budget", "add_schedule_event", "toggle_checklist_item", "add_amora_action"]) {
     assert.ok(TOOL_RESULT_CARD_TOOLS.includes(name), name);
   }

@@ -329,6 +329,10 @@ describe("테마 안 제목 타이포", () => {
     let checked = 0;
     for (const file of targetFiles()) {
       const text = readFileSync(file, "utf8");
+      // `CLASS_NAME` 은 `scan()` 이 `lastIndex` 를 옮겨 쓰는 /g 정규식이고, `matchAll` 은 그 `lastIndex` 에서 읽기
+      // 시작한다. 앞 시험이 남긴 값을 그대로 두면 파일마다 그 위치 앞의 제목을 건너뛴다(2026-12-02 실측: 4302 앞에
+      // 있던 CostShareDisplay 의 작은 제목을 세지도, 검사하지도 않았다). 파일마다 처음부터 읽는다.
+      CLASS_NAME.lastIndex = 0;
       for (const m of text.matchAll(CLASS_NAME)) {
         const value = m[1] ?? m[2] ?? "";
         if (!STEP.test(value)) continue;
