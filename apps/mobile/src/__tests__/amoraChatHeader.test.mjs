@@ -144,9 +144,11 @@ test("어림이 쓰는 숫자가 실제 머리 스타일의 숫자이고, 머리
   assert.equal(LAYOUT.orb, 64);
   assert.equal(LAYOUT.actionsTop, LAYOUT.paddingTop + (LAYOUT.orb - LAYOUT.button) / 2);
   // 가운데는 오브와 "듣고 있어요"다. 예전 얼굴·두 줄 제목·메시지 수 알약은 없다.
-  assert.match(chat, /<View style=\{st\.header\}>\s*\{\/\*[^*]*\*\/\}\s*<InvitationListening \/>/);
+  // 2026-12-04(구슬 시안 ②, 파운더 "앱 시작"): 오브가 답을 따라 말하듯 움직인다(`useChatOrbVoice`). 크기·글자는 그대로다.
+  assert.match(chat, /<View style=\{st\.header\}>\s*\{\/\*[^*]*\*\/\}\s*<InvitationListening mood=\{chatOrb\.mood\} voiceRef=\{chatOrb\.voiceRef\} \/>/);
   const listening = read("../components/invitation/InvitationListening.tsx");
-  assert.match(listening, /<AmoraOrb size=\{64\} mood="calm" \/>/);
+  assert.match(listening, /<AmoraOrb size=\{64\} mood=\{mood\} voiceRef=\{voiceRef\} \/>/);
+  assert.match(listening, /mood = "calm",/);
   assert.match(listening, /\{FIRST_CHAT_COPY\.listening\}/);
   assert.doesNotMatch(chat, /<StatusPill\b/);
   assert.doesNotMatch(chat, /결혼 준비 동반자/);

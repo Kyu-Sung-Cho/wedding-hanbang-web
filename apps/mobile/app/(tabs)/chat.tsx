@@ -177,6 +177,7 @@ import {
 } from "@/components/chat/toolResultCardModel";
 import { EmptyState } from "@/components/ui/AppUI";
 import InvitationListening from "@/components/invitation/InvitationListening";
+import { streamingReplyContent, useChatOrbVoice } from "@/components/invitation/useChatOrbVoice";
 import { invitationTabBarClearance } from "@/components/invitation/InvitationTabBar";
 import { lineHeight as invitationLineHeight, palette as invitationPalette, paragraph17, typo as invitationType } from "@/components/invitation/invitationStyle";
 import { useKeyboardShown } from "@/lib/useKeyboardShown";
@@ -2070,6 +2071,13 @@ function BudgetImpactDetails({ preview }: { preview: BudgetImpactPreview }) {
 export default function ChatScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
+  // 지금 답을 받고 있는 아모라 답의 요청 열쇠. 머리의 오브가 그 답의 글을 따라 말하듯 움직인다(구슬 시안 ②). 웹과 같이 답을
+  // 받기 시작할 때부터 끝날 때까지이고, 상대에게 보내는 동안은 없다. 임시 줄이 서버 줄로 바뀌어도 같은 열쇠로 따라간다.
+  const [amoraReplyKey, setAmoraReplyKey] = useState<string | null>(null);
+  const amoraReplyText = streamingReplyContent(messages, amoraReplyKey);
+  const chatOrb = useChatOrbVoice(
+    amoraReplyText === null ? null : getAmoraVisibleText(amoraReplyText, { streaming: true }),
+  );
   const [coupleId, setCoupleId] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<ViewerRole>(null);
@@ -3604,6 +3612,7 @@ export default function ChatScreen() {
     // 이전 답의 후속 질문은 새 답이 시작되면 거둔다(웹도 보낼 때 비운다).
     setFollowUpSuggestions(null);
     setStreaming(true);
+    setAmoraReplyKey(request.serverRequestKey);
     setMessages((previous) => {
       const hasPersistedAnswer = previous.some((message) =>
         !message.id.startsWith("temp_") &&
@@ -3744,6 +3753,8 @@ export default function ChatScreen() {
       clearTimeout(timeout);
       if (activeControllerRef.current === controller) activeControllerRef.current = null;
       if (isCurrentChatSession(request.sessionGeneration)) setStreaming(false);
+      // 늦게 끝난 앞 답이 뒤 답의 오브를 멈추지 않게 자기 것일 때만 비운다.
+      setAmoraReplyKey((current) => (current === request.serverRequestKey ? null : current));
     }
   }
 
@@ -5251,8 +5262,8 @@ export default function ChatScreen() {
   return (
     <SafeAreaView style={[st.container, { paddingBottom: composerTabBarInset }]} edges={["top"]}>
       <View style={st.header}>
-        {/* 2026-11-17 파운더 디자인 아티팩트(원문: 이 디자인 완전 같아야해): 가운데 오브 64px 와 "듣고 있어요"(`Chat.dc`). */}
-        <InvitationListening />
+        {/* 2026-11-17 파운더 디자인 아티팩트(원문: 이 디자인 완전 같아야해): 가운데 오브 64px 와 "듣고 있어요"(`Chat.dc`). 2026-12-04: 오브가 답을 따라 말하듯 움직인다(구슬 시안 ②). */}
+        <InvitationListening mood={chatOrb.mood} voiceRef={chatOrb.voiceRef} />
         <View style={st.headerActions}>
           {/* 범위 줄의 세 번째 탭이 아니다 — 화면을 옮기는 버튼이다. 두 범위와 상대에게 쓰는 중에도 보인다. */}
           <Pressable

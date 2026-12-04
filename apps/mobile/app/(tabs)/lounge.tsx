@@ -5,8 +5,14 @@
 // `Chat.dc`)를 보이고, 고른 값은 사람이 "좋아요"를 누를 때만 `PATCH /api/invitation/conditions` 로 저장한다.
 // 온보딩 단계 자체(계정·커플 연결·동의)는 그대로다. 이미 쓰던 커플 대부분은 지역·하객 수가 비어 있으므로 첫 대화에
 // 갇히지 않게 "나중에 할게요"로 홈에 가고, 그 선택은 사람마다 이 기기에 기억한다(`firstChatSkip.mjs`, 저장소가
-// 실패하면 홈을 연다). 조건이 비어 있는 동안 홈의 "두 분이 정할 것" 맨 앞 한 줄이 첫 대화를 다시 연다. 하단 메뉴는
+// 실패하면 홈을 연다). 조건이 비어 있는 동안 홈의 "지금 정할 일" 맨 앞 한 줄이 첫 대화를 다시 연다. 하단 메뉴는
 // 첫 대화 동안에도 그대로 쓸 수 있다(첫 대화가 유일한 길이 아니다).
+//
+// 알림 자리 아래는 홈의 오늘(2026-12-03 구슬 시안 ③, 2026-12-04 파운더 "앱 시작", `HomeToday`)이다. 구슬이 하루에 한 번
+// 오늘 할 일을 말하고, 그 아래를 네 칸(지금 정할 일, 아모라가 준비한 것, 답변을 기다리는 일, 다음 안내)으로 나눈다. 칸은
+// 웹 라운지와 같은 공유 계약(`buildLoungeHomeToday`)이 홈과 준비 순서(`GET /api/invitation/journey`)로 만든다. 넣을 것이 없는
+// 칸은 숨긴다. 말한 날은 이 기기에 사람마다 한국 날짜 하나만 적는다(`homeVoiceMemory.mjs`). AI 를 부르지 않고 서버에 남기는
+// 것도 없다.
 //
 // 예전 라운지가 맡던 일 가운데 제품·안전 몫은 남긴다(2026-11-17 리드 지시). 홈의 알림 자리(첫 장 아래,
 // 아모라 소식 위)에 둔다. 할 말이 없으면 각 알림이 아무것도 그리지 않아 자리도 생기지 않는다.
@@ -33,19 +39,22 @@ import {
   PREPARATION_STAGE_PROGRESS_KEY,
   PREPARATION_STAGE_VALUES,
   shouldShowFirstRunTutorial,
+  todayYmdInKst,
   WEDDING_STYLE_OPTIONS,
   type PreparationStageValue,
 } from "@hanbang/shared";
 import {
   ACTIVITY_COPY,
-  ASK_CONDITIONS_COPY,
+  ASK_CONDITIONS_DECISION,
   FIRST_CHAT_COPY,
   HOME_STATE_COPY,
   INVITATION_REGIONS,
+  buildLoungeHomeToday,
   type FirstChatModel,
   type InvitationConditionsResponse,
   type InvitationHomeResponse,
   type InvitationRouteKey,
+  type JourneyRow,
   type PreparationStartStage,
 } from "@hanbang/shared/invitation";
 import { supabase } from "@/lib/supabase";
@@ -85,6 +94,7 @@ import {
   kstYearMonth,
 } from "@/lib/invitationApi.mjs";
 import { hasSkippedFirstChat, rememberFirstChatSkip } from "@/lib/firstChatSkip.mjs";
+import { hasSpokenToday, rememberSpokeToday } from "@/lib/homeVoiceMemory.mjs";
 import { navigateInvitationRoute } from "@/lib/invitationRoutes.mjs";
 import { HOME_SERVICE_MENU, HOME_SERVICE_MENU_LABEL } from "@/lib/homeServiceMenu.mjs";
 import { useLiveOwner } from "@/lib/invitationLive";
@@ -100,6 +110,9 @@ import FirstRunCoachMarks, {
 } from "@/components/lounge/FirstRunCoachMarks";
 import LoungeFirstArrival from "@/components/lounge/LoungeFirstArrival";
 import InvitationHome from "@/components/invitation/InvitationHome";
+import HomeToday from "@/components/invitation/HomeToday";
+import { lineHeight as invitationLineHeight, typo as invitationType } from "@/components/invitation/invitationStyle";
+import { Text } from "@/components/ui/AppText";
 import InvitationServiceMenu from "@/components/invitation/InvitationServiceMenu";
 import InvitationFirstChat from "@/components/invitation/InvitationFirstChat";
 import InvitationStateScreen from "@/components/invitation/InvitationStateScreen";
@@ -473,6 +486,11 @@ export default function DashboardScreen() {
   const [firstChatSkip, setFirstChatSkip] = useState<"checking" | "skipped" | "not_skipped">("checking");
   // 홈의 한 줄이나 웨딩홀 비교의 "조건 알려 주기"로 첫 대화를 직접 열었는가. 건너뛴 기록보다 앞선다.
   const [firstChatRequested, setFirstChatRequested] = useState(false);
+  // 준비 순서의 줄(홈의 오늘 "아모라가 준비한 것"·"다음 안내")과 그 줄을 읽은 사람. 아직 못 읽었으면 그 두 칸이 없다.
+  const [journey, setJourney] = useState<{ owner: string; rows: readonly JourneyRow[] } | null>(null);
+  // 홈 구슬이 오늘 이 사람에게 말해도 되는가(이 기기에 사람마다 한국 날짜 하나). 읽는 동안은 null.
+  // `started` 는 이번에 정말 말을 시작했는가다. 그 뒤로는 줄이 바뀌어도 같은 날 다시 말하지 않는다.
+  const [homeVoice, setHomeVoice] = useState<{ owner: string; allowed: boolean; started: boolean } | null>(null);
   const [firstChatSaving, setFirstChatSaving] = useState(false);
   const [firstChatFailed, setFirstChatFailed] = useState(false);
   const [firstRunTutorialOpen, setFirstRunTutorialOpen] = useState(false);
@@ -777,6 +795,43 @@ export default function DashboardScreen() {
     };
   }, [liveOwner]);
 
+  // 홈 구슬은 하루에 한 번(사람마다, 한국 날짜로) 말한다. 오늘 이 사람에게 이미 말했는지 읽는다. 다른 사람으로 바뀌면
+  // 처음부터 다시 판단한다. 저장소를 읽지 못하면 말하지 않는다(글은 그대로 보인다).
+  useEffect(() => {
+    if (liveOwner.status !== "ready") return;
+    let active = true;
+    const owner = liveOwner.ownerId;
+    setHomeVoice(null);
+    void hasSpokenToday(AsyncStorage, owner, todayYmdInKst()).then((spoken) => {
+      if (active) setHomeVoice({ owner, allowed: !spoken, started: false });
+    });
+    return () => {
+      active = false;
+    };
+  }, [liveOwner]);
+
+  // 그날은 구슬이 정말 말을 시작할 때 적는다(들어오고 0.9초 안에 떠났거나 화면이 보이지 않았으면 아직 말하지 않은 날이다).
+  const handleHomeVoiceStart = useCallback(() => {
+    if (liveOwner.status !== "ready") return;
+    const owner = liveOwner.ownerId;
+    void rememberSpokeToday(AsyncStorage, owner, todayYmdInKst());
+    setHomeVoice((current) => (current && current.owner === owner ? { ...current, started: true } : current));
+  }, [liveOwner]);
+
+  // 준비 순서는 홈과 따로 읽는다. 늦거나 못 읽어도 홈은 그대로 열리고 그 두 칸만 빠진다. 홈을 다시 읽을 때 같이 다시 읽는다.
+  // 다시 읽다 실패하면 보던 줄을 그대로 둔다. 읽은 사람을 함께 적어 다른 사람의 줄을 그리지 않는다.
+  useEffect(() => {
+    if (liveOwner.status !== "ready") return;
+    let active = true;
+    const owner = liveOwner.ownerId;
+    void liveOwner.api.journey().then((result) => {
+      if (active && result.ok) setJourney({ owner, rows: result.data.journey.rows });
+    });
+    return () => {
+      active = false;
+    };
+  }, [liveOwner, invitationVersion]);
+
   useEffect(() => {
     if (!askConditions) return;
     setFirstChatDismissed(false);
@@ -1049,7 +1104,9 @@ export default function DashboardScreen() {
     );
   }
 
-  if (loading || !data || invitation.status !== "ready" || firstChatSkip === "checking") {
+  // 홈 구슬이 오늘 말할지 정해진 뒤에 홈을 그린다(구슬은 처음 그릴 때 말할지 정한다). 기기 저장소 한 번 읽기라 홈을
+  // 읽는 동안 끝난다.
+  if (loading || !data || invitation.status !== "ready" || firstChatSkip === "checking" || homeVoice === null) {
     return <InvitationStateScreen busy />;
   }
 
@@ -1066,6 +1123,15 @@ export default function DashboardScreen() {
     && !firstChatDismissed
     && (firstChatRequested || firstChatSkip === "not_skipped");
   const showAmoraFab = firstRunTutorialOpen || amoraUnread || amoraBubble !== null;
+  // 홈의 오늘. 웹 라운지와 같은 공유 계약으로 홈(정할 것)과 준비 순서의 줄을 칸으로 나눈다.
+  const owner = liveOwner.status === "ready" ? liveOwner.ownerId : null;
+  const homeToday = buildLoungeHomeToday({
+    viewerName: data.name,
+    home,
+    journeyRows: journey && journey.owner === owner ? journey.rows : [],
+    lead: conditionsMissing ? ASK_CONDITIONS_DECISION : null,
+  });
+  const speakHome = homeVoice.owner === owner && homeVoice.allowed && !homeVoice.started;
   const firstChatModel: FirstChatModel = {
     year: firstChatYear,
     region: answers.region ?? "",
@@ -1109,21 +1175,24 @@ export default function DashboardScreen() {
             onNavigate={navigate}
             withTabBar
             peopleAction={{ ...PROFILE_ACTION, onPress: () => router.push("/profile") }}
-            // 못 읽었으면 그렇다고 말한다. 조건을 묻는 줄이 맨 앞에 있으면 "정할 것이 없어요"는 그 줄과 어긋나 빼 둔다.
-            decisionsNote={home.degraded.includes("decisions")
-              ? HOME_STATE_COPY.decisionsUnavailable
-              : conditionsMissing ? null : HOME_STATE_COPY.noDecisions}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             bottomExtra={showAmoraFab ? LOUNGE_CONTENT_BOTTOM_PADDING : 0}
             stepActors={stepActors}
-            // 조건이 비어 있는 동안 맨 앞에 "희망 시기와 지역 알려 주기"(함께) 한 줄. 누르면 첫 대화가 열린다.
-            leadDecision={conditionsMissing ? {
-              id: "ask-conditions",
-              title: ASK_CONDITIONS_COPY.title,
-              sub: ASK_CONDITIONS_COPY.sub,
-              owner: { kind: "together" },
-              onPress: openFirstChat,
-            } : undefined}
+            // 홈의 오늘(구슬 시안 ③): "두 분이 정할 것" 목록 대신 하루 한 번 말하는 구슬과 네 칸. 조건이 비어 있는 동안
+            // 맨 앞에 "희망 시기와 지역 알려 주기"(함께) 한 줄이 오고 누르면 첫 대화가 열린다. 정할 것을 못 읽었으면 구슬은
+            // 말하지 않고 그 칸에 그렇다고 말한다. 정할 것이 정말 없으면 구슬이 그렇다고 말한다.
+            today={
+              <HomeToday
+                model={homeToday}
+                onNavigate={navigate}
+                lead={{ id: ASK_CONDITIONS_DECISION.id, onPress: openFirstChat }}
+                decideStatus={
+                  <Text style={[invitationType.sans, styles.decideStatus]}>{HOME_STATE_COPY.decisionsUnavailable}</Text>
+                }
+                speak={speakHome}
+                onSpeakStart={handleHomeVoiceStart}
+              />
+            }
             notices={
               <LoungeNotices
                 partnerChanges={<PartnerChangeNotice refreshVersion={careRefreshVersion} />}
@@ -1185,5 +1254,11 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     paddingHorizontal: 20,
     paddingTop: 16,
+  },
+  // 홈의 오늘 "지금 정할 일" 칸에서 정할 것을 못 읽었을 때의 한 줄. 예전 홈 목록 아래 한 줄과 같은 글자다.
+  decideStatus: {
+    fontSize: 14,
+    lineHeight: invitationLineHeight(14, 1.55),
+    color: invitationPalette.muted,
   },
 });
