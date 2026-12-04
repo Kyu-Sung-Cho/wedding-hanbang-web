@@ -77,9 +77,16 @@ test("invitation screens take every word from the shared copy module", () => {
     const hangul = code(file).match(/[ㄱ-ㆎ가-힣]+/gu) ?? [];
     assert.deepEqual(hangul, [], `${file}: 화면 글자를 직접 적었다 — @hanbang/shared/invitation 에서 읽을 것`);
   }
+  // 2026-12-04 파운더 "앱 시작"(구슬 시안 ①): 시작 화면 카드는 제목·본문·시작 단추 대신 아모라의 첫 만남이다(웹 랜딩과 같다).
+  // 로고·한 줄·로그인 알약은 시작 화면이, 대화와 마지막 두 단추는 첫 만남 카드가 정본에서 읽는다.
   const start = code(`${COMPONENT_DIR}/InvitationStart.tsx`);
-  for (const key of ["wordmark", "tagline", "headingLines", "body", "start", "example"]) {
+  for (const key of ["wordmark", "tagline", "logIn"]) {
     assert.match(start, new RegExp(`START_COPY\\.${key}\\b`, "u"), `시작 화면이 START_COPY.${key} 를 안 쓴다`);
+  }
+  const meeting = code(`${COMPONENT_DIR}/InvitationFirstMeeting.tsx`);
+  assert.match(meeting, /START_COPY\.example\b/u);
+  for (const key of ["greeting", "stageReplies", "timings", "continue", "stageGroup", "timingGroup"]) {
+    assert.match(meeting, new RegExp(`FIRST_MEETING_COPY\\.${key}\\b`, "u"), `첫 만남이 FIRST_MEETING_COPY.${key} 를 안 쓴다`);
   }
 });
 

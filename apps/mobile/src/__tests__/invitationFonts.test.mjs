@@ -124,9 +124,10 @@ const KSX1001 = (() => {
 })();
 
 const SCREEN_SOURCES = [
-  ...["copy.ts", "exampleCouple.ts", "journey.ts", "invitationFacts.ts"]
+  // 2026-12-04: 시작 화면 첫 만남(`InvitationFirstMeeting`)과 첫 대화가 이어 받는 말은 `firstMeeting.ts` 에서 온다.
+  ...["copy.ts", "exampleCouple.ts", "journey.ts", "invitationFacts.ts", "firstMeeting.ts"]
     .map((name) => `../../../../packages/shared/src/invitation/${name}`),
-  ...["InvitationStart", "InvitationHome", "InvitationFirstChat", "InvitationJourney", "InvitationCompare",
+  ...["InvitationStart", "InvitationFirstMeeting", "InvitationHome", "InvitationFirstChat", "InvitationJourney", "InvitationCompare",
     "InvitationLetterSheet", "InvitationConsultation", "InvitationCard", "InvitationTabBar", "ExampleCouple"]
     .map((name) => `../components/invitation/${name}.tsx`),
 ];

@@ -46,6 +46,117 @@ export const FIRST_MEETING_COPY = {
   continue: "이어서 시작하기",
 } as const;
 
+/** 고른 준비 단계를 사람 말로(내 답 말풍선). 첫 대화와 같은 정본(`FIRST_CHAT_COPY.stages`)이다. */
+export function firstMeetingStageAnswer(stage: PreparationStartStage): string {
+  return FIRST_CHAT_COPY.stages.find((option) => option.id === stage)?.answer ?? "";
+}
+
+/** 고른 시기를 사람 말로(내 답 말풍선). */
+export function firstMeetingTimingAnswer(timing: FirstMeetingTimingChoice): string {
+  return FIRST_MEETING_COPY.timings.find((option) => option.id === timing)?.answer ?? "";
+}
+
+/** 두 질문에 다 답한 뒤 아모라가 하는 마지막 두 줄: 시기에 맞춘 마무리, 그리고 가입 뒤로 넘기는 말. */
+export function firstMeetingClosing(timing: FirstMeetingTimingChoice): readonly [string, string] {
+  const close = timing === "unknown" ? FIRST_MEETING_COPY.closeUnknown : FIRST_MEETING_COPY.closeKnown;
+  return [close, FIRST_MEETING_COPY.handoff];
+}
+
+/**
+ * 첫 만남에서 오브가 말하는 박자. 웹 랜딩(`FirstMeeting`)과 앱 시작 화면(`InvitationFirstMeeting`, 2026-12-04 파운더
+ * "앱 시작")이 같이 쓴다. 값은 2026-12-03 웹 첫 만남 그대로다.
+ */
+export const FIRST_MEETING_VOICE_TIMING = {
+  /** 들어온 뒤 말을 시작하기까지(오브가 피어나는 동안은 말하지 않는다). */
+  startDelayMs: 1000,
+  /** 움직임 줄이기 설정이면 짧게 기다린다. */
+  reducedStartDelayMs: 150,
+  /** 답을 고른 뒤 생각하듯 빨리 도는 시간. */
+  thinkMs: 700,
+  reducedThinkMs: 200,
+  /** 움직임 줄이기 설정이면 한 줄을 한 번에 보이고 이만큼 기다린다. */
+  reducedLineMs: 420,
+  /** 한 줄 안에서 다음 문장으로 넘어가기 전에 쉬는 시간. */
+  sentencePauseMs: 300,
+  /** 쉼표를 말한 뒤 쉬는 시간. */
+  commaPauseMs: 150,
+  /** 글자 사이의 기다림: 가장 짧은 값과 거기에 더하는 흔들림. */
+  charMinMs: 32,
+  charJitterMs: 28,
+  /** 한 번에 두 글자가 나올 확률. 빈칸에서 시작하면 늘 두 글자다. */
+  doubleCharChance: 0.35,
+  /** 두 번에 한 번 쉬는 숨의 세기: 가장 작은 값과 거기에 더하는 흔들림. */
+  pulseMinStrength: 0.7,
+  pulseJitterStrength: 0.6,
+} as const;
+
+/**
+ * 첫 만남 화면이 나타나는 움직임(2026-12-03 시안 값). 웹은 같은 값을 `globals.css` 의 `first-meeting-*` 에 적었고, 앱은
+ * 여기서 읽는다(시험이 둘을 대조한다). 크기(transform)와 투명도만 바꾼다. 움직임 줄이기 설정이면 둘 다 움직이지 않는다.
+ */
+export const FIRST_MEETING_ENTRANCE = {
+  /** 로고: 아래에서 살짝 떠오른다. */
+  riseMs: 450,
+  riseOffset: 6,
+  riseEase: [0.23, 1, 0.32, 1],
+  /** 오브: 조금 작게 시작해 피어난다. */
+  orbInMs: 450,
+  orbInDelayMs: 120,
+  orbInScale: 0.92,
+  orbInEase: [0.4, 0, 0.2, 1],
+  /** 새 말풍선·칩·마지막 단추: 로고와 같은 꼴로 짧게. */
+  popMs: 300,
+  /** 칩이 하나씩 올라오는 간격(다섯째부터는 마지막 값). */
+  chipDelaysMs: [0, 60, 110, 150, 180],
+} as const;
+
+/**
+ * 오브가 한 줄을 말하는 한 걸음. 화면은 순서대로 따라 하기만 한다. 줄을 시작할 때(말하는 기분, 물결 한 번)는 화면이 먼저
+ * 한다.
+ *
+ *   - `reveal`: 그 줄에서 보이는 글자 수.
+ *   - `sentence`: 줄 안에서 다음 문장을 시작한다. 물결이 한 번 난다(웹은 진동도 한 번).
+ *   - `pulse`: 숨(몸이 살짝 커졌다 돌아온다). `strength` 만큼.
+ *   - `wait`: 기다린다.
+ */
+export type FirstMeetingSpeechStep =
+  | { kind: "reveal"; count: number }
+  | { kind: "sentence" }
+  | { kind: "pulse"; strength: number }
+  | { kind: "wait"; ms: number };
+
+/**
+ * 오브가 한 줄을 한 글자씩 말하는 순서. 한 번에 한두 글자가 나오고, 문장이 끝나면 잠깐 쉰 뒤 새 문장의 물결, 쉼표 뒤에는
+ * 조금 쉬고, 그 밖에는 두 번에 한 번 숨을 쉰다. 2026-12-03 웹 첫 만남의 규칙 그대로다(`random` 을 부르는 순서까지).
+ *
+ * @param random 0 이상 1 미만의 수. 시험은 고정값을 넣는다.
+ */
+export function firstMeetingLineSteps(text: string, random: () => number = Math.random): FirstMeetingSpeechStep[] {
+  const timing = FIRST_MEETING_VOICE_TIMING;
+  const chars = Array.from(text);
+  const steps: FirstMeetingSpeechStep[] = [];
+  let shown = 0;
+  let step = 0;
+  while (shown < chars.length) {
+    const size = chars[shown] === " " || random() < timing.doubleCharChance ? 2 : 1;
+    const piece = chars.slice(shown, shown + size).join("");
+    shown = Math.min(chars.length, shown + size);
+    step += 1;
+    steps.push({ kind: "reveal", count: shown });
+    if (/[.?!]/u.test(piece) && shown < chars.length) {
+      steps.push({ kind: "wait", ms: timing.sentencePauseMs }, { kind: "sentence" });
+    } else if (piece.includes(",")) {
+      steps.push({ kind: "wait", ms: timing.commaPauseMs });
+    } else {
+      if (step % 2 === 0) {
+        steps.push({ kind: "pulse", strength: timing.pulseMinStrength + random() * timing.pulseJitterStrength });
+      }
+      steps.push({ kind: "wait", ms: timing.charMinMs + random() * timing.charJitterMs });
+    }
+  }
+  return steps;
+}
+
 /** 고른 시기를 고른 날 기준의 해로 굳힌 값. "내년"이 해가 바뀐 뒤에 다른 해를 가리키지 않게 한다. */
 export type FirstMeetingTiming =
   | { kind: "this-year" | "first-half" | "second-half"; year: number }

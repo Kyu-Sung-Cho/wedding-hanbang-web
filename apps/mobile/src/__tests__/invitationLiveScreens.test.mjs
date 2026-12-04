@@ -207,7 +207,12 @@ function firstChatHarness({ answers, saveResult, wedding = null }) {
   const failed = stateCell(false);
   const invitation = stateCell({ status: "ready", home: {}, conditions: { missing: ["region", "guests"] } });
   const version = stateCell(0);
+  // 시작 화면 첫 만남의 답(이 기기)을 지운 횟수(2026-12-04). 첫 대화가 그 답을 다 썼을 때만 지운다.
+  const forgotten = { count: 0 };
   const run = extractCallback("app/(tabs)/lounge.tsx", "confirmFirstChat", {
+    forgetFirstMeeting: () => {
+      forgotten.count += 1;
+    },
     liveOwner: { status: "ready", api: { saveConditions: async (patch) => { calls.push(patch); return saveResult; } } },
     conditions: { missing: ["region", "guests"], weddingDate: null },
     firstChatSaving: false,
@@ -221,7 +226,7 @@ function firstChatHarness({ answers, saveResult, wedding = null }) {
     setInvitation: invitation.set,
     setInvitationVersion: version.set,
   });
-  return { run, calls, dismissed, saving, failed, invitation, version };
+  return { run, calls, dismissed, saving, failed, invitation, version, forgotten };
 }
 
 test("the first chat saves only the picked answers, and only when the couple confirms", async () => {
@@ -237,6 +242,7 @@ test("the first chat saves only the picked answers, and only when the couple con
   assert.equal(ok.version.value, 1, "저장한 조건으로 홈을 다시 읽는다");
   assert.deepEqual(ok.invitation.value.conditions, saved);
   assert.deepEqual(ok.saving.history, [true, false]);
+  assert.equal(ok.forgotten.count, 1, "저장했으면 시작 화면 첫 만남의 답을 이 기기에서 지운다");
 
   const failed = firstChatHarness({
     answers: { stage: null, month: 5, monthChosen: true, region: null, guests: 150 },
@@ -246,11 +252,13 @@ test("the first chat saves only the picked answers, and only when the couple con
   assert.equal(failed.failed.value, true);
   assert.equal(failed.dismissed.value, false, "저장하지 못했으면 첫 대화에 남는다");
   assert.equal(failed.version.value, 0);
+  assert.equal(failed.forgotten.count, 0, "저장하지 못했으면 이어 받은 답을 그대로 둔다(다시 누를 수 있게)");
 
   const nothing = firstChatHarness({ answers: { stage: null, month: null, monthChosen: false, region: null, guests: null }, saveResult: null });
   await nothing.run();
   assert.deepEqual(nothing.calls, [], "고른 것이 없으면 아무것도 보내지 않는다");
   assert.equal(nothing.dismissed.value, true);
+  assert.equal(nothing.forgotten.count, 1, "첫 대화를 마쳤으니 시작 화면 첫 만남의 답도 남기지 않는다");
 
   // 저장은 이 콜백 한 곳에서만 일어난다. 칩을 누르는 것은 화면 상태만 바꾼다.
   const lounge = code("app/(tabs)/lounge.tsx");
@@ -261,7 +269,8 @@ test("the first chat saves only the picked answers, and only when the couple con
 
 test("the first chat shows only after onboarding, while conditions are missing, and never blocks the way home", () => {
   const lounge = code("app/(tabs)/lounge.tsx");
-  assert.match(lounge, /const showFirstChat = data\.onboardingCompleted\s*&& conditionsMissing\s*&& !firstChatDismissed\s*&& \(firstChatRequested \|\| firstChatSkip === "not_skipped"\);/u);
+  // 2026-12-04: 시작 화면 첫 만남에 답하고 들어온 사람에게는 건너뛴 적이 있어도 연다(웹의 ?conditions=1 과 같다, firstMeetingScreen.test.mjs).
+  assert.match(lounge, /const showFirstChat = data\.onboardingCompleted\s*&& conditionsMissing\s*&& !firstChatDismissed\s*&& \(firstChatRequested \|\| firstChatSkip === "not_skipped" \|\| firstMeetingWaiting\);/u);
   // "나중에 할게요"와 뒤로 가기는 같은 길이다: 홈을 열고 이 사람이 넘겼다는 것을 기억한다.
   assert.match(lounge, /onBack=\{skipFirstChat\}/u);
   assert.match(lounge, /onLater: skipFirstChat,/u);
@@ -269,7 +278,8 @@ test("the first chat shows only after onboarding, while conditions are missing, 
   assert.match(lounge, /void hasSkippedFirstChat\(AsyncStorage, liveOwner\.ownerId\)\.then\(\(skipped\) => \{\s*if \(active\)\s*setFirstChatSkip\(skipped \? "skipped" : "not_skipped"\);/u);
   assert.match(lounge, /\}, \[liveOwner\]\);/u);
   // 홈 구슬이 오늘 말할지(기기에 사람마다 한국 날짜 하나)를 읽는 동안에도 홈을 그리지 않는다(구슬은 처음 그릴 때 정한다).
-  assert.match(lounge, /if \(loading \|\| !data \|\| invitation\.status !== "ready" \|\| firstChatSkip === "checking" \|\| homeVoice === null\) \{\s*return <InvitationStateScreen busy\s*\/>;/u);
+  // 시작 화면 첫 만남의 답(이 기기)을 읽는 동안에도 그리지 않는다(첫 대화가 이어 받기 전 모습으로 비치지 않게).
+  assert.match(lounge, /if \(loading\s*\|\| !data\s*\|\| invitation\.status !== "ready"\s*\|\| firstChatSkip === "checking"\s*\|\| homeVoice === null\s*\|\| firstMeeting === null\) \{\s*return <InvitationStateScreen busy\s*\/>;/u);
   // 조건이 비어 있는 동안 홈의 오늘 "지금 정할 일" 맨 앞 한 줄(함께, 웹과 같은 공유 줄)이 첫 대화를 다시 연다.
   assert.match(lounge, /lead: conditionsMissing \? ASK_CONDITIONS_DECISION : null,/u);
   assert.match(lounge, /lead=\{\{ id: ASK_CONDITIONS_DECISION\.id, onPress: openFirstChat \}\}/u);
@@ -300,9 +310,14 @@ function skipHarness(liveOwner) {
   const skip = stateCell("not_skipped");
   const remembered = [];
   const storage = { tag: "async-storage" };
+  const forgotten = { count: 0 };
   const bindings = {
     liveOwner,
     AsyncStorage: storage,
+    // 건너뛰면 시작 화면 첫 만남의 답(이 기기)도 남기지 않는다(2026-12-04, 웹과 같다).
+    forgetFirstMeeting: () => {
+      forgotten.count += 1;
+    },
     rememberFirstChatSkip: (target, ownerId) => {
       remembered.push([target, ownerId]);
       return Promise.resolve(true);
@@ -319,6 +334,7 @@ function skipHarness(liveOwner) {
     skip,
     remembered,
     storage,
+    forgotten,
   };
 }
 
@@ -329,6 +345,7 @@ test("나중에 할게요 opens the home at once, remembers the skip for this pe
   assert.equal(ready.requested.value, false);
   assert.equal(ready.skip.value, "skipped", "저장소를 기다리지 않는다(못 적어도 이번 실행 동안은 홈이다)");
   assert.deepEqual(ready.remembered, [[ready.storage, "0b6f6c55-7d39-4a39-9d3c-5f0e7a0f9c11"]]);
+  assert.equal(ready.forgotten.count, 1, "건너뛰었는데 시작 화면 첫 만남의 답이 이 기기에 남는다");
 
   // 홈의 맨 앞 줄을 누르면 건너뛴 기록보다 앞서 첫 대화가 열린다.
   ready.openFirstChat();
@@ -340,6 +357,7 @@ test("나중에 할게요 opens the home at once, remembers the skip for this pe
   unknown.skipFirstChat();
   assert.equal(unknown.dismissed.value, true);
   assert.deepEqual(unknown.remembered, []);
+  assert.equal(unknown.forgotten.count, 1, "누구인지 몰라도 가입 전 답은 지운다(사람과 엮지 않은 값이다)");
 });
 
 function memoryStorage({ failGet = false, failSet = false } = {}) {

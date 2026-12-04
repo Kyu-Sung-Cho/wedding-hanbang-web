@@ -51,6 +51,16 @@ function loadIndex() {
       __esModule: true,
       default: () => <span data-destination="start">start</span>,
     },
+    // 2026-12-04 시작 화면 첫 만남: 루트가 가입 전 답의 지우기·남기기를 이 기기 저장소로 넘긴다. 이 시험은 루트 판정만 보므로
+    // 저장소와 그 모듈은 아무 일도 하지 않는 흉내다(첫 만남은 앱 시험 firstMeetingScreen·firstMeetingAnswers 가 본다).
+    "@react-native-async-storage/async-storage": {
+      __esModule: true,
+      default: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined },
+    },
+    "@/lib/firstMeetingAnswers": {
+      clearFirstMeetingAnswers: async () => undefined,
+      rememberFirstMeetingAnswers: async () => undefined,
+    },
     "react-native": { View, Text: View, ActivityIndicator: () => <span>checking</span>, StyleSheet: { create: (value: unknown) => value } },
     "@/components/ui/AppText": { Text: View },
     "@hanbang/design-tokens": { colors: { rose: { 500: "pink" }, noir: { 800: "black" } } },
