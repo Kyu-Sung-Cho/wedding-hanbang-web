@@ -4,7 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import {
   FIRST_CHAT_COPY,
   FIRST_MEETING_COPY,
+  FIRST_MEETING_ENTRANCE,
+  FIRST_MEETING_VOICE_TIMING,
   START_COPY,
+  firstMeetingClosing,
+  firstMeetingLineSteps,
+  firstMeetingStageAnswer,
+  firstMeetingTimingAnswer,
   type FirstMeetingTimingChoice,
   type PreparationStartStage,
 } from "@hanbang/shared/invitation";
@@ -26,8 +32,10 @@ type OrbMood = "calm" | "working" | "speaking";
 /** 처음 그림(서버 그림)부터 있는 두 줄. 보이는 글자는 비어 있고, 들어온 뒤 오브가 한 글자씩 말한다. */
 const OPENING: readonly Line[] = FIRST_MEETING_COPY.greeting.map((text, id) => ({ id, who: "amora", text, shown: 0 }));
 
-/** 칩이 하나씩 올라오는 간격(시안 그대로). */
-const CHIP_DELAYS_MS = [0, 60, 110, 150, 180] as const;
+/** 칩이 하나씩 올라오는 간격(시안 그대로, 앱 시작 화면과 같은 공유 값). */
+const CHIP_DELAYS_MS = FIRST_MEETING_ENTRANCE.chipDelaysMs;
+/** 말하는 박자(앱 시작 화면과 같은 공유 값). */
+const VOICE = FIRST_MEETING_VOICE_TIMING;
 
 function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -93,32 +101,25 @@ export default function FirstMeeting() {
         reveal(id, chars.length);
         orb.current?.pulse(1);
         buzzSpeech();
-        await wait(420);
+        await wait(VOICE.reducedLineMs);
         return !cancelled;
       }
       setMood("speaking");
       orb.current?.ripple();
       buzzSpeech();
-      let shown = 0;
-      let step = 0;
-      while (shown < chars.length) {
+      // 한 줄을 말하는 순서(한두 글자씩, 문장 끝에서 쉬고, 두 번에 한 번 숨)는 앱 시작 화면과 같은 공유 규칙이다.
+      for (const step of firstMeetingLineSteps(text)) {
         if (cancelled) return false;
-        const size = chars[shown] === " " || Math.random() < 0.35 ? 2 : 1;
-        const piece = chars.slice(shown, shown + size).join("");
-        shown = Math.min(chars.length, shown + size);
-        step += 1;
-        reveal(id, shown);
-        if (/[.?!]/u.test(piece) && shown < chars.length) {
-          // 한 줄 안에서 다음 문장으로 넘어간다. 잠깐 쉬고 새 문장의 물결과 진동.
-          await wait(300);
-          if (cancelled) return false;
+        if (step.kind === "reveal") {
+          reveal(id, step.count);
+        } else if (step.kind === "sentence") {
+          // 한 줄 안에서 다음 문장으로 넘어간다. 새 문장의 물결과 진동.
           orb.current?.ripple();
           buzzSpeech();
-        } else if (piece.includes(",")) {
-          await wait(150);
+        } else if (step.kind === "pulse") {
+          orb.current?.pulse(step.strength);
         } else {
-          if (step % 2 === 0) orb.current?.pulse(0.7 + Math.random() * 0.6);
-          await wait(32 + Math.random() * 28);
+          await wait(step.ms);
         }
       }
       return !cancelled;
@@ -138,11 +139,11 @@ export default function FirstMeeting() {
 
     async function think() {
       setMood("working");
-      await wait(prefersReducedMotion() ? 200 : 700);
+      await wait(prefersReducedMotion() ? VOICE.reducedThinkMs : VOICE.thinkMs);
     }
 
     async function run() {
-      await wait(prefersReducedMotion() ? 150 : 1000);
+      await wait(prefersReducedMotion() ? VOICE.reducedStartDelayMs : VOICE.startDelayMs);
       if (cancelled) return;
       for (const [id, text] of FIRST_MEETING_COPY.greeting.entries()) {
         if (!(await speak(text, id))) return;
@@ -154,7 +155,7 @@ export default function FirstMeeting() {
       // 새로 답하기 시작했다. 이 브라우저에 남아 있던 앞 답(같은 기기를 쓰는 다른 사람의 것일 수도 있다)은 지운다 —
       // 끝까지 답하지 않고 가입해도 남의 답이 첫 대화로 이어지지 않게.
       clearFirstMeetingAnswers();
-      answer(FIRST_CHAT_COPY.stages.find((option) => option.id === stage)?.answer ?? "");
+      answer(firstMeetingStageAnswer(stage));
       await think();
       for (const text of FIRST_MEETING_COPY.stageReplies[stage]) {
         if (!(await speak(text))) return;
@@ -163,13 +164,14 @@ export default function FirstMeeting() {
 
       const timing = await choose<FirstMeetingTimingChoice>("timing");
       if (cancelled) return;
-      answer(FIRST_MEETING_COPY.timings.find((option) => option.id === timing)?.answer ?? "");
+      answer(firstMeetingTimingAnswer(timing));
       // 두 질문에 다 답했다. 이 브라우저에만 적는다(가입 뒤 첫 대화가 이어 받는다).
       rememberFirstMeetingAnswers(stage, timing);
       await think();
-      const close = timing === "unknown" ? FIRST_MEETING_COPY.closeUnknown : FIRST_MEETING_COPY.closeKnown;
-      if (!(await speak(close))) return;
-      if (!(await speak(FIRST_MEETING_COPY.handoff))) return;
+      // 시기에 맞춘 마무리와 가입 뒤로 넘기는 말(앱 시작 화면과 같은 공유 규칙).
+      for (const text of firstMeetingClosing(timing)) {
+        if (!(await speak(text))) return;
+      }
       setMood("calm");
       setDone(true);
     }

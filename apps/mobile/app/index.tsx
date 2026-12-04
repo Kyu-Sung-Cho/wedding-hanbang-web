@@ -1,6 +1,7 @@
 import { readMobileSignupConsentAccess } from "@/lib/signupConsentAccess";
 // 루트: 세션 → 온보딩 여부 → 웨딩 라운지 or 시작 화면(로그아웃)
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
 import { Redirect, router } from "expo-router";
 import { View, ActivityIndicator, StyleSheet } from "react-native";
@@ -16,6 +17,7 @@ import { PrimaryButton } from "@/components/ui/AppUI";
 import { resolveMobileSiteOrigin } from "@/lib/siteUrl.mjs";
 import { verifyMobileWebRuntime } from "@/lib/mobileWebRuntime";
 import InvitationStart from "@/components/invitation/InvitationStart";
+import { clearFirstMeetingAnswers, rememberFirstMeetingAnswers } from "@/lib/firstMeetingAnswers";
 
 type GateStatus = "loading" | "ready" | "error" | "mismatch";
 
@@ -23,6 +25,12 @@ export default function Index() {
   const [status, setStatus] = useState<GateStatus>("loading");
   const [dest, setDest] = useState<RootDestination>("login");
   const [loadAttempt, setLoadAttempt] = useState(0);
+  // 시작 화면 첫 만남의 답은 이 기기에만 둔다(2026-12-04, `firstMeetingAnswers`). 앞 답 지우기와 두 답 남기기가 누른 순서대로
+  // 일어나게 한 줄로 잇는다. 저장소 함수는 실패해도 던지지 않는다(못 남기면 가입 뒤 첫 대화가 처음부터 묻는다).
+  const firstMeetingWrites = useRef<Promise<unknown>>(Promise.resolve());
+  const queueFirstMeetingWrite = useCallback((write: () => Promise<unknown>) => {
+    firstMeetingWrites.current = firstMeetingWrites.current.then(write);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -153,6 +161,8 @@ export default function Index() {
         <InvitationStart
           onStart={() => router.push("/(auth)/login")}
           onExample={() => router.push("/example")}
+          onBeginAnswers={() => queueFirstMeetingWrite(() => clearFirstMeetingAnswers(AsyncStorage))}
+          onAnswered={(stage, timing) => queueFirstMeetingWrite(() => rememberFirstMeetingAnswers(AsyncStorage, stage, timing))}
         />
       );
     case "consent":

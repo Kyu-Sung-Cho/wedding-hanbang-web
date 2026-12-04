@@ -17,6 +17,9 @@ import InvitationCard from "./InvitationCard";
 import { invitationTabBarClearance } from "./InvitationTabBar";
 import { hitSlopFor, lineHeight, opaqueScroll, palette, paragraph17, shadow, typo } from "./invitationStyle";
 
+/** 달 고르기 한 줄의 칸 수(아티팩트 4칸 격자). */
+const MONTHS_PER_ROW = 4;
+
 /**
  * 실제 커플의 첫 대화(조건 묻기, 2026-11-17). 주면 고른 값은 부모가 들고 저장도 부모가 한다.
  * 아티팩트는 다 고른 뒤의 모습이라, 실제 커플에게는 고른 답이 생긴 뒤에만 사람 말풍선을 그린다
@@ -54,8 +57,14 @@ type Props = {
   initialMonth?: number;
   onStageChange?: (stage: PreparationStartStage) => void;
   onMonthChange?: (month: number) => void;
-  /** "고칠게요". 없으면 위로 올라가 다시 고르게 한다. */
+  /** "고칠게요". 늘 위로 올라가 다시 고르게 하고, 주면 그 전에 부른다(실제 커플: 시작 화면에서 좁힌 달을 원래대로). */
   onEdit?: () => void;
+  /**
+   * 실제 커플: 시작 화면 첫 만남에서 이어 받은 말(2026-12-04, 웹 첫 대화의 `carried` 와 같다). 주면 첫 인사가 준비 단계를 다시
+   * 묻지 않고, 달 고르기 위의 물음과 고를 수 있는 달을 시작 화면에서 고른 시기로 좁힌다(`firstChatCarryOver`). null 인 칸은 원래
+   * 문장·목록이다.
+   */
+  carried?: { greeting: string; askWhen: string | null; months: readonly number[] | null };
   topInset?: number;
   /** 실제 커플(조건 묻기). 없으면 예시 커플의 아티팩트 화면 그대로다. */
   live?: FirstChatLive;
@@ -85,6 +94,7 @@ export default function InvitationFirstChat({
   topInset,
   live,
   withTabBar = false,
+  carried,
 }: Props) {
   const insets = useSafeAreaInsets();
   const footerBottom = withTabBar ? invitationTabBarClearance(insets) + 12 : Math.max(26, insets.bottom);
@@ -96,8 +106,14 @@ export default function InvitationFirstChat({
   const current = live
     ? FIRST_CHAT_COPY.stages.find((item) => item.id === stage) ?? null
     : FIRST_CHAT_COPY.stages.find((item) => item.id === stage) ?? FIRST_CHAT_COPY.stages[0];
-  const months = FIRST_CHAT_COPY.months;
-  const monthRows = [months.slice(0, 4), months.slice(4, 8)];
+  const greeting = carried?.greeting ?? FIRST_CHAT_COPY.greeting;
+  const askWhen = carried?.askWhen ?? FIRST_CHAT_COPY.askWhen;
+  // 좁힌 목록이 비면(그럴 일은 없지만) 고를 달이 없어 저장할 수 없다. 그때는 원래 목록이다.
+  const months: readonly number[] = carried?.months && carried.months.length > 0 ? carried.months : FIRST_CHAT_COPY.months;
+  // 넷씩 한 줄. 좁힌 목록이 넷보다 짧은 줄도 칸 너비는 그대로 넷 중 하나다(웹의 4칸 격자와 같다).
+  const monthRows = Array.from({ length: Math.ceil(months.length / MONTHS_PER_ROW) }, (_, row) =>
+    months.slice(row * MONTHS_PER_ROW, (row + 1) * MONTHS_PER_ROW),
+  );
   const facts = {
     firstName: model.names.first,
     secondName: model.names.second,
@@ -126,7 +142,10 @@ export default function InvitationFirstChat({
   const editButton = (
     <InvitationButton
       label={FIRST_CHAT_COPY.edit}
-      onPress={onEdit ?? (() => scroll.current?.scrollTo({ y: 0, animated: true }))}
+      onPress={() => {
+        onEdit?.();
+        scroll.current?.scrollTo({ y: 0, animated: true });
+      }}
       variant="stone"
       height={54}
       paddingHorizontal={20}
@@ -148,7 +167,7 @@ export default function InvitationFirstChat({
       </View>
 
       <ScrollView ref={scroll} style={[styles.flex, opaqueScroll]} contentContainerStyle={styles.content}>
-        <Text style={paragraph17}>{FIRST_CHAT_COPY.greeting}</Text>
+        <Text style={paragraph17}>{greeting}</Text>
         <View style={styles.chips}>
           {FIRST_CHAT_COPY.stages.map((item) => {
             const on = item.id === stage;
@@ -179,7 +198,7 @@ export default function InvitationFirstChat({
           </View>
         ) : null}
 
-        <Text style={paragraph17}>{FIRST_CHAT_COPY.askWhen}</Text>
+        <Text style={paragraph17}>{askWhen}</Text>
         <View style={styles.monthCard}>
           <View style={styles.monthHead}>
             <Text style={[typo.numeralMedium, styles.year]}>{String(model.year)}</Text>
@@ -211,6 +230,9 @@ export default function InvitationFirstChat({
                     </Pressable>
                   );
                 })}
+                {Array.from({ length: MONTHS_PER_ROW - row.length }, (_, gap) => (
+                  <View key={`gap-${gap}`} style={styles.monthGap} />
+                ))}
               </View>
             ))}
           </View>
@@ -339,6 +361,7 @@ const styles = StyleSheet.create({
   grid: { gap: 6 },
   gridRow: { flexDirection: "row", gap: 6 },
   month: { flex: 1, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  monthGap: { flex: 1 },
   monthOn: { backgroundColor: palette.ink },
   monthText: { fontSize: 14, color: palette.body },
   monthTextOn: { color: palette.white, fontWeight: "700" },

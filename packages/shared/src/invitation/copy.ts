@@ -21,6 +21,9 @@ export const START_COPY = {
   body: "원하는 시기와 지역만 알려주세요. 두 분에게 맞는 준비 순서를 세우고, 정할 것을 하나씩 챙겨 드릴게요.",
   start: "시작하기",
   example: "예시 커플로 둘러보기",
+  // 첫 화면 오른쪽 위 알약. 웹 랜딩 머리줄(`landingContent.account.logIn`)의 글자 그대로이고, 2026-12-04 앱 시작 화면도
+  // 같은 자리에 둔다(첫 만남 대화가 끝나야 시작 단추가 나오므로 계정이 있는 사람이 바로 들어갈 길). 시험이 둘을 대조한다.
+  logIn: "로그인",
 } as const;
 
 export type PreparationStartStage = "start" | "researching" | "booked";

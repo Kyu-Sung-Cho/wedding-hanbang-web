@@ -50,6 +50,8 @@ import {
   HOME_STATE_COPY,
   INVITATION_REGIONS,
   buildLoungeHomeToday,
+  firstChatCarryOver,
+  type FirstChatCarry,
   type FirstChatModel,
   type InvitationConditionsResponse,
   type InvitationHomeResponse,
@@ -94,6 +96,7 @@ import {
   kstYearMonth,
 } from "@/lib/invitationApi.mjs";
 import { hasSkippedFirstChat, rememberFirstChatSkip } from "@/lib/firstChatSkip.mjs";
+import { answeredFirstMeetingThisRun, clearFirstMeetingAnswers, readFirstMeetingAnswers } from "@/lib/firstMeetingAnswers";
 import { hasSpokenToday, rememberSpokeToday } from "@/lib/homeVoiceMemory.mjs";
 import { navigateInvitationRoute } from "@/lib/invitationRoutes.mjs";
 import { HOME_SERVICE_MENU, HOME_SERVICE_MENU_LABEL } from "@/lib/homeServiceMenu.mjs";
@@ -491,6 +494,18 @@ export default function DashboardScreen() {
   // 홈 구슬이 오늘 이 사람에게 말해도 되는가(이 기기에 사람마다 한국 날짜 하나). 읽는 동안은 null.
   // `started` 는 이번에 정말 말을 시작했는가다. 그 뒤로는 줄이 바뀌어도 같은 날 다시 말하지 않는다.
   const [homeVoice, setHomeVoice] = useState<{ owner: string; allowed: boolean; started: boolean } | null>(null);
+  // 시작 화면 첫 만남에서 이 기기에 남긴 가입 전 답(2026-12-04 파운더 "앱 시작", 웹 랜딩과 같다)을 첫 대화로 옮긴 것. 읽는 동안은
+  // null. 이어 받을 것이 없으면 carry 가 null 이다. 첫 대화가 이 답을 쓰고 나면(저장·건너뛰기) carry 를 비운다. fresh 는 이번에 앱을 연
+  // 동안 답한 것인가다(그때만 건너뛴 적이 있어도 첫 대화를 연다).
+  const [firstMeeting, setFirstMeeting] = useState<
+    { owner: string; carry: FirstChatCarry | null; fresh: boolean } | null
+  >(null);
+  // 첫 대화가 실제로 이어 받은 것. greeting: 준비 단계를 이어 받았을 때의 첫 인사. timing: 시기를 이어 받았을 때의 물음과
+  // 해·달 목록(모르는 시기면 물음만). "고칠게요"를 누르면 timing 만 거둔다.
+  const [firstChatCarried, setFirstChatCarried] = useState<{
+    greeting: string | null;
+    timing: { askWhen: string; year: number | null; months: readonly number[] | null } | null;
+  } | null>(null);
   const [firstChatSaving, setFirstChatSaving] = useState(false);
   const [firstChatFailed, setFirstChatFailed] = useState(false);
   const [firstRunTutorialOpen, setFirstRunTutorialOpen] = useState(false);
@@ -776,11 +791,46 @@ export default function DashboardScreen() {
   const conditions = invitation.status === "ready" ? invitation.conditions : null;
 
   // 첫 대화가 처음 열릴 때 이미 저장된 답을 한 번만 되읽는다. 그 뒤로는 사람이 고른 값을 덮지 않는다.
+  // 시작 화면 첫 만남의 답(이 기기)도 이때 한 번 옮긴다. 저장된 커플 값이 이긴다(확인된 값을 가입 전 답으로 덮지 않는다): 준비 단계는
+  // 비어 있을 때만, 시기는 달이 아직 없을 때만(정한 예식일도 없을 때만) 이어 받는다. 이미 지난 시기면 `askWhen` 이 null 이라 원래
+  // 물음으로 묻는다(웹 첫 대화와 같다).
   useEffect(() => {
-    if (!conditions || answersSeededRef.current) return;
+    if (!conditions || firstMeeting === null || answersSeededRef.current) return;
     answersSeededRef.current = true;
-    setAnswers(answersFromConditions(conditions));
-  }, [conditions]);
+    const seeded = answersFromConditions(conditions);
+    const carry = firstMeeting.carry;
+    const stageCarried = carry !== null && seeded.stage === null;
+    const timing = carry !== null && carry.askWhen !== null && seeded.month === null
+      ? { askWhen: carry.askWhen, year: carry.year, months: carry.months }
+      : null;
+    setAnswers(stageCarried ? { ...seeded, stage: carry.stage } : seeded);
+    setFirstChatCarried(stageCarried || timing ? { greeting: stageCarried ? carry.greeting : null, timing } : null);
+  }, [conditions, firstMeeting]);
+
+  // 시작 화면 첫 만남에서 이 기기에 남긴 답을 읽는다(사람이 바뀌면 다시 읽는다). 못 읽으면 이어 받지 않는다.
+  useEffect(() => {
+    if (liveOwner.status !== "ready") return;
+    let active = true;
+    const owner = liveOwner.ownerId;
+    setFirstMeeting(null);
+    void readFirstMeetingAnswers(AsyncStorage).then((answers) => {
+      if (!active) return;
+      setFirstMeeting({
+        owner,
+        carry: answers ? firstChatCarryOver(answers, Date.now()) : null,
+        fresh: answeredFirstMeetingThisRun(),
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [liveOwner]);
+
+  // 조건이 이미 다 있는 커플이다(상대가 먼저 정했을 수도 있다). 첫 만남의 답을 이어 받을 첫 대화가 없으니 이 기기에 남기지 않는다.
+  const conditionsComplete = conditions !== null && conditions.missing.length === 0;
+  useEffect(() => {
+    if (conditionsComplete) void clearFirstMeetingAnswers(AsyncStorage);
+  }, [conditionsComplete]);
 
   // 건너뛴 기록은 사람마다다. 다른 사람으로 바뀌면 다시 읽는다. 저장소가 실패하면 건너뛴 것으로 본다(홈을 연다).
   useEffect(() => {
@@ -1018,13 +1068,33 @@ export default function DashboardScreen() {
     navigateInvitationRoute(router, route, "tabs");
   }, []);
 
+  // 첫 대화가 시작 화면 첫 만남의 답을 다 썼다(저장했거나 건너뛰었다). 이 기기에서 지우고, 다시 열어도 그 답으로 열지 않는다.
+  const forgetFirstMeeting = useCallback(() => {
+    void clearFirstMeetingAnswers(AsyncStorage);
+    setFirstMeeting((current) => (current && current.carry ? { ...current, carry: null } : current));
+    setFirstChatCarried(null);
+  }, []);
+
   // "나중에 할게요"(그리고 첫 대화의 뒤로): 홈을 열고 이 사람이 넘겼다는 것을 기억한다. 못 적어도 이번 실행 동안은 홈이다.
   const skipFirstChat = useCallback(() => {
     setFirstChatRequested(false);
     setFirstChatDismissed(true);
     setFirstChatSkip("skipped");
     if (liveOwner.status === "ready") void rememberFirstChatSkip(AsyncStorage, liveOwner.ownerId);
-  }, [liveOwner]);
+    // 첫 대화를 건너뛰면 시작 화면 첫 만남의 답도 남기지 않는다(같은 기기를 쓰는 다른 사람에게 남지 않게, 웹과 같다).
+    forgetFirstMeeting();
+  }, [liveOwner, forgetFirstMeeting]);
+
+  // "고칠게요": 고치려는 사람이 시작 화면에서 고른 시기 밖의 달도 고를 수 있게 원래 물음과 달 목록으로 돌아간다(웹과 같다). 좁힌
+  // 목록에서 고른 달은 그 시기의 해에 묶여 있어 함께 비운다("아직 몰라요"는 좁히지 않았으니 고른 달을 그대로 둔다).
+  const timingCarried = firstChatCarried?.timing ?? null;
+  const editFirstChat = useCallback(() => {
+    if (!timingCarried) return;
+    setFirstChatCarried((current) => (current ? { ...current, timing: null } : current));
+    if (timingCarried.months !== null) {
+      setAnswers((current) => (current.monthChosen ? { ...current, month: null, monthChosen: false } : current));
+    }
+  }, [timingCarried]);
 
   // 홈의 "두 분이 정할 것" 맨 앞 줄: 첫 대화를 다시 연다.
   const openFirstChat = useCallback(() => {
@@ -1034,7 +1104,9 @@ export default function DashboardScreen() {
 
   const today = kstYearMonth(Date.now());
   const wedding = weddingYearMonth(conditions?.weddingDate ?? null);
+  // 시작 화면에서 고른 시기를 이어 받는 동안은 그 시기의 해다(달 목록도 그 해 안의 달로 좁혀져 있다).
   const firstChatYear = wedding?.year
+    ?? timingCarried?.year
     ?? (answers.month !== null && !answers.monthChosen && conditions?.conditions.hopedYear
       ? conditions.conditions.hopedYear
       : answers.month !== null
@@ -1051,6 +1123,7 @@ export default function DashboardScreen() {
     // 새로 고른 것이 없으면 저장할 것도 없다. 홈으로 간다.
     if (Object.keys(patch).length === 0) {
       setFirstChatDismissed(true);
+      forgetFirstMeeting();
       return;
     }
     setFirstChatSaving(true);
@@ -1061,11 +1134,13 @@ export default function DashboardScreen() {
       setFirstChatFailed(true);
       return;
     }
+    // 시작 화면 첫 만남의 답은 이제 커플 조건으로 저장됐다. 이 기기에 따로 남기지 않는다(웹과 같다).
+    forgetFirstMeeting();
     setInvitation((current) => (current.status === "ready" ? { ...current, conditions: result.data } : current));
     // 방금 답한 사람에게 같은 질문을 다시 띄우지 않는다(이번 실행 동안). 홈은 저장한 조건으로 다시 읽는다.
     setFirstChatDismissed(true);
     setInvitationVersion((version) => version + 1);
-  }, [liveOwner, conditions, firstChatSaving, answers, firstChatYear, wedding]);
+  }, [liveOwner, conditions, firstChatSaving, answers, firstChatYear, wedding, forgetFirstMeeting]);
 
   if (error && !data) {
     return (
@@ -1106,7 +1181,14 @@ export default function DashboardScreen() {
 
   // 홈 구슬이 오늘 말할지 정해진 뒤에 홈을 그린다(구슬은 처음 그릴 때 말할지 정한다). 기기 저장소 한 번 읽기라 홈을
   // 읽는 동안 끝난다.
-  if (loading || !data || invitation.status !== "ready" || firstChatSkip === "checking" || homeVoice === null) {
+  if (
+    loading
+    || !data
+    || invitation.status !== "ready"
+    || firstChatSkip === "checking"
+    || homeVoice === null
+    || firstMeeting === null
+  ) {
     return <InvitationStateScreen busy />;
   }
 
@@ -1118,13 +1200,16 @@ export default function DashboardScreen() {
     updateSteps[index]?.text === step ? ACTIVITY_COPY.actorLabel[updateSteps[index].actor] : null
   ));
   const conditionsMissing = (conditions?.missing.length ?? 0) > 0;
+  const owner = liveOwner.status === "ready" ? liveOwner.ownerId : null;
+  // 이번에 앱을 연 동안 시작 화면 첫 만남에 답하고 들어왔다("가입하면 방금 알려주신 것부터 이어서 시작해요"). 첫 대화를 건너뛴 적이
+  // 있어도 연다(웹의 "이어서 시작하기"가 여는 `?conditions=1` 과 같다).
+  const firstMeetingWaiting = firstMeeting.owner === owner && firstMeeting.carry !== null && firstMeeting.fresh;
   const showFirstChat = data.onboardingCompleted
     && conditionsMissing
     && !firstChatDismissed
-    && (firstChatRequested || firstChatSkip === "not_skipped");
+    && (firstChatRequested || firstChatSkip === "not_skipped" || firstMeetingWaiting);
   const showAmoraFab = firstRunTutorialOpen || amoraUnread || amoraBubble !== null;
   // 홈의 오늘. 웹 라운지와 같은 공유 계약으로 홈(정할 것)과 준비 순서의 줄을 칸으로 나눈다.
-  const owner = liveOwner.status === "ready" ? liveOwner.ownerId : null;
   const homeToday = buildLoungeHomeToday({
     viewerName: data.name,
     home,
@@ -1167,6 +1252,14 @@ export default function DashboardScreen() {
             failed: firstChatFailed,
             onLater: skipFirstChat,
           }}
+          onEdit={editFirstChat}
+          carried={firstChatCarried
+            ? {
+                greeting: firstChatCarried.greeting ?? FIRST_CHAT_COPY.greeting,
+                askWhen: firstChatCarried.timing?.askWhen ?? null,
+                months: firstChatCarried.timing?.months ?? null,
+              }
+            : undefined}
         />
       ) : (
         <FirstRunAnchorProvider>
