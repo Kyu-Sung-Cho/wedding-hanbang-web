@@ -118,3 +118,11 @@ test("profile tab shows the chosen avatar and opens the editor", () => {
   assert.match(avatar, /uri: `\$\{API_BASE\}\$\{photo\.path\}`, headers: \{ Authorization: `Bearer \$\{photo\.token\}` \}/u);
   assert.match(avatar, /profileAvatarDisplay\(\{ name, avatarUrl, ownerId \}\)/u);
 });
+
+test("the avatar editor no longer points people at the closed community profile", () => {
+  // 2026-11-21 커뮤니티를 닫으며 「커뮤니티 프로필은 별도로 관리해요.」를 뺐다. 누가 보는지 알리는 앞 문장은 남는다.
+  const editor = readSource("../components/profile/ProfileAvatarEditorSheet.tsx");
+  const code = editor.replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/gu, " ").replace(/\/\*[\s\S]*?\*\//gu, " ").replace(/(^|[^:"'`\\])\/\/.*$/gmu, "$1 ");
+  assert.doesNotMatch(code, /커뮤니티/u, "프로필 꾸미기 시트가 아직 커뮤니티 프로필을 말한다");
+  assert.match(code, /<Text style=\{styles\.subtitle\}>나와 연결된 상대에게 보여요\.<\/Text>/u);
+});

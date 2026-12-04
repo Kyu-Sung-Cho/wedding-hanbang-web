@@ -7,15 +7,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   Heart,
-  Users,
   Wallet,
   CalendarDays,
-  ChevronUp,
-  MessageSquare,
   AlertTriangle,
   Check,
   Circle,
-  Crown,
 } from "lucide-react-native";
 import { colors, spacing, radius, fontSize } from "@hanbang/design-tokens";
 import AmoraMark from "@/components/ui/AmoraMark";
@@ -175,76 +171,7 @@ function ChatSlide({ mockWidth }: MockSlideProps) {
 }
 
 // ─────────────────────────────────────────────
-// Slide 4: 커뮤니티 Mock
-// ─────────────────────────────────────────────
-function CommunitySlide({ mockWidth }: MockSlideProps) {
-  return (
-    <View style={styles.slideInner}>
-      <View style={[styles.mockContainer, { width: mockWidth }]}>
-        {/* 게시글 카드 */}
-        <View style={styles.communityPostCard}>
-          {/* 작성자 */}
-          <View style={styles.communityAuthorRow}>
-            <View style={styles.communityAvatarCircle}>
-              <Text style={styles.communityAvatarText}>J</Text>
-            </View>
-            <View style={styles.communityAuthorInfo}>
-              <View style={styles.communityNameRow}>
-                <Text style={styles.communityNickname}>샘플 커플</Text>
-                <View style={styles.communityRankBadge}>
-                  <Crown size={8} color={colors.paper.tapeInk} />
-                  <Text style={styles.communityRankText}>예시</Text>
-                </View>
-              </View>
-              <Text style={styles.communityTime}>샘플 게시글</Text>
-            </View>
-          </View>
-
-          {/* 게시글 본문 */}
-          <Text style={styles.communityPostTitle}>웨딩 사진 촬영 업체 비교 후기</Text>
-          <Text style={styles.communityPostPreview}>
-            받는 사진 파일 수와 밝기·색을 다듬어 주는 사진 수를 같은 기준으로 비교했어요.
-          </Text>
-
-          {/* 투표 + 댓글 */}
-          <View style={styles.communityMetaRow}>
-            <View style={styles.communityVote}>
-              <ChevronUp size={14} color={colors.rose[500]} />
-              <Text style={styles.communityVoteText}>공감</Text>
-            </View>
-            <View style={styles.communityComment}>
-              <MessageSquare size={12} color={colors.textSecondary} />
-              <Text style={styles.communityCommentText}>댓글</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* 동기방 배너 */}
-        <View style={styles.communityCohortBanner}>
-          <View style={styles.communityCohortLeft}>
-            <Users size={16} color={colors.rose[500]} />
-            <View style={styles.communityCohortTextWrap}>
-              <Text style={styles.communityCohortTitle}>
-                샘플 동기방
-              </Text>
-              <Text style={styles.communityCohortSub}>예시 화면</Text>
-            </View>
-          </View>
-          <View style={styles.communityCohortJoin}>
-            <Text style={styles.communityCohortJoinText}>참여중</Text>
-          </View>
-        </View>
-      </View>
-
-      <Text style={styles.mockCaption}>
-        같은 시기 커플들과 정보 공유
-      </Text>
-    </View>
-  );
-}
-
-// ─────────────────────────────────────────────
-// Slide 5: 예산 & 일정 Mock
+// Slide 4: 예산 & 일정 Mock
 // ─────────────────────────────────────────────
 function BudgetScheduleSlide({ mockWidth }: MockSlideProps) {
   return (
@@ -322,7 +249,7 @@ function BudgetScheduleSlide({ mockWidth }: MockSlideProps) {
 }
 
 // ─────────────────────────────────────────────
-// Slide 6: 시작하기
+// Slide 5: 시작하기
 // ─────────────────────────────────────────────
 function StartSlide({ onStart, onNeverShow }: {
   onStart: () => void;
@@ -362,7 +289,7 @@ function StartSlide({ onStart, onNeverShow }: {
 // ─────────────────────────────────────────────
 // 메인 컴포넌트
 // ─────────────────────────────────────────────
-const SLIDE_COUNT = 6;
+const SLIDE_COUNT = 5;
 
 interface AppGuideProps {
   onClose: () => void;
@@ -420,7 +347,7 @@ export default function AppGuide({ onClose }: AppGuideProps) {
     await finishGuide();
   }, [finishGuide]);
 
-  const slideIds = ["welcome", "home", "ai", "community", "budget", "start"];
+  const slideIds = ["welcome", "home", "ai", "budget", "start"];
 
   const renderSlide = useCallback(
     ({ index }: { item: string; index: number }) => (
@@ -428,9 +355,8 @@ export default function AppGuide({ onClose }: AppGuideProps) {
         {index === 0 && <WelcomeSlide />}
         {index === 1 && <HomeSlide mockWidth={mockWidth} />}
         {index === 2 && <ChatSlide mockWidth={mockWidth} />}
-        {index === 3 && <CommunitySlide mockWidth={mockWidth} />}
-        {index === 4 && <BudgetScheduleSlide mockWidth={mockWidth} />}
-        {index === 5 && (
+        {index === 3 && <BudgetScheduleSlide mockWidth={mockWidth} />}
+        {index === 4 && (
           <StartSlide
             onStart={() => void finishGuide()}
             onNeverShow={handleNeverShow}
@@ -799,150 +725,7 @@ const styles = StyleSheet.create({
   },
 
   // ══════════════════════════════════════
-  //  SLIDE 4: 커뮤니티 Mock
-  // ══════════════════════════════════════
-  communityPostCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    padding: spacing[4],
-    ...MOCK_SHADOW_LIGHT,
-  },
-  communityAuthorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing[2],
-    marginBottom: spacing[3],
-  },
-  communityAvatarCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.rose.pale,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  communityAvatarText: {
-    fontSize: fontSize.sm,
-    fontFamily: "NotoSansKR_600SemiBold",
-    color: colors.rose[700],
-  },
-  communityAuthorInfo: {
-    flex: 1,
-  },
-  communityNameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing[1],
-  },
-  communityNickname: {
-    fontSize: fontSize.sm,
-    fontFamily: "NotoSansKR_600SemiBold",
-    color: colors.noir[800],
-  },
-  communityRankBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    backgroundColor: colors.ivory[200],
-    borderRadius: radius.full,
-    paddingVertical: 2,
-    paddingHorizontal: 6,
-  },
-  communityRankText: {
-    fontSize: 10,
-    fontFamily: "NotoSansKR_500Medium",
-    color: colors.paper.tapeInk,
-  },
-  communityTime: {
-    fontSize: fontSize.xs,
-    fontFamily: "NotoSansKR_400Regular",
-    color: colors.paper.inkFaint,
-    marginTop: 1,
-  },
-  communityPostTitle: {
-    fontSize: fontSize.base,
-    fontFamily: "NotoSansKR_600SemiBold",
-    color: colors.noir[800],
-    marginBottom: spacing[1],
-  },
-  communityPostPreview: {
-    fontSize: fontSize.sm,
-    fontFamily: "NotoSansKR_400Regular",
-    color: colors.textSecondary,
-    lineHeight: 20,
-    marginBottom: spacing[3],
-  },
-  communityMetaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing[4],
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: spacing[2],
-  },
-  communityVote: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing[1],
-  },
-  communityVoteText: {
-    fontSize: fontSize.sm,
-    fontFamily: "NotoSansKR_500Medium",
-    color: colors.rose[700],
-  },
-  communityComment: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing[1],
-  },
-  communityCommentText: {
-    fontSize: fontSize.sm,
-    fontFamily: "NotoSansKR_400Regular",
-    color: colors.textSecondary,
-  },
-
-  // 동기방 배너
-  communityCohortBanner: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    padding: spacing[4],
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    ...MOCK_SHADOW_LIGHT,
-  },
-  communityCohortLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing[3],
-  },
-  communityCohortTextWrap: {
-    gap: 1,
-  },
-  communityCohortTitle: {
-    fontSize: fontSize.sm,
-    fontFamily: "NotoSansKR_600SemiBold",
-    color: colors.noir[800],
-  },
-  communityCohortSub: {
-    fontSize: fontSize.xs,
-    fontFamily: "NotoSansKR_400Regular",
-    color: colors.paper.inkFaint,
-  },
-  communityCohortJoin: {
-    backgroundColor: colors.rose.glow,
-    borderRadius: radius.full,
-    paddingVertical: 4,
-    paddingHorizontal: spacing[3],
-  },
-  communityCohortJoinText: {
-    fontSize: fontSize.xs,
-    fontFamily: "NotoSansKR_500Medium",
-    color: colors.rose[700],
-  },
-
-  // ══════════════════════════════════════
-  //  SLIDE 5: 예산 & 일정 Mock
+  //  SLIDE 4: 예산 & 일정 Mock
   // ══════════════════════════════════════
   budgetCard: {
     backgroundColor: colors.surface,
@@ -1069,7 +852,7 @@ const styles = StyleSheet.create({
   },
 
   // ══════════════════════════════════════
-  //  SLIDE 6: 시작하기
+  //  SLIDE 5: 시작하기
   // ══════════════════════════════════════
   startSparkleOuter: {
     width: 96,

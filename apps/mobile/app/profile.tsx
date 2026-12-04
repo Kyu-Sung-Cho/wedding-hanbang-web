@@ -14,21 +14,15 @@ import {
   HelpCircle,
   Store,
   Settings,
-  MessageCircle,
   CalendarCheck,
-  Bookmark,
   Heart,
   Wallet,
-  PenSquare,
-  Users,
-  ThumbsUp,
   Info,
-  Ban,
   BookOpen,
 } from "lucide-react-native";
 import { colors } from "@hanbang/design-tokens";
 import { supabase } from "@/lib/supabase";
-import { apiFetchForExpectedUserQuiet, apiJson } from "@/lib/api";
+import { apiFetchForExpectedUserQuiet } from "@/lib/api";
 import { signOut } from "@/lib/auth";
 import Constants from "expo-constants";
 import { ActionRow, IconBadge } from "@/components/ui/AppUI";
@@ -56,19 +50,6 @@ interface ProfileAvatarState {
   avatarUrl: string | null;
 }
 
-interface ActivityStats {
-  postCount: number;
-  commentCount: number;
-  bookmarkCount: number;
-  totalUpvotes: number;
-}
-
-interface CommunityProfileStats {
-  post_count?: number | null;
-  comment_count?: number | null;
-  total_upvotes_received?: number | null;
-}
-
 // 예식일은 사용자가 고른 **한국 날짜**다. 기기 시간대로 오늘을 읽으면
 // 해외에 있을 때 채팅(서버·KST)과 이 화면이 서로 다른 D-day 를 말한다.
 //
@@ -91,20 +72,12 @@ function formatDdayLabel(dday: number): string {
  */
 const leaveProfile = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/lounge"));
 
-const EMPTY_STATS: ActivityStats = {
-  postCount: 0,
-  commentCount: 0,
-  bookmarkCount: 0,
-  totalUpvotes: 0,
-};
-
 export default function ProfileScreen() {
   const [profile, setProfile] = useState<ProfileData | null>(null);
   // 아바타는 프로필과 따로 둔다. 표시용 조회를 기다리느라 화면을 막지 않고, 못 읽으면 보이던 값을 그대로 둔다.
   const [avatar, setAvatar] = useState<ProfileAvatarState | null>(null);
   // 아바타 조회 순번. 새 조회나 편집기 저장이 생기면 올려 늦게 온 옛 응답이 새 값을 덮지 않게 한다.
   const avatarReadSeqRef = useRef(0);
-  const [stats, setStats] = useState<ActivityStats>(EMPTY_STATS);
   const [refreshing, setRefreshing] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -185,33 +158,6 @@ export default function ProfileScreen() {
       usesNeutralMembers = memberModel?.member_model_version === 2;
     }
 
-    // 커뮤니티 활동 통계
-    let communityProfile: CommunityProfileStats | null = null;
-    let actualPostCount = 0;
-    try {
-      const payload = await apiJson<{
-        profile: CommunityProfileStats | null;
-        actualPostCount?: number;
-      }>("/api/community/profile");
-      communityProfile = payload.profile;
-      actualPostCount = payload.actualPostCount ?? 0;
-    } catch (error) {
-      console.warn("[profile] community stats unavailable", error);
-    }
-
-    // 북마크 수
-    const { count: bookmarkCount } = await supabase
-      .from("community_bookmarks")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id);
-
-    setStats({
-      postCount: actualPostCount || communityProfile?.post_count || 0,
-      commentCount: communityProfile?.comment_count ?? 0,
-      bookmarkCount: bookmarkCount ?? 0,
-      totalUpvotes: communityProfile?.total_upvotes_received ?? 0,
-    });
-
     // 기다리는 사이 계정이 바뀌었으면 이전 계정의 프로필을 그리지 않는다.
     const { data: current } = await supabase.auth.getSession();
     if (current.session?.user.id !== user.id) return;
@@ -230,7 +176,7 @@ export default function ProfileScreen() {
   }, []);
 
   // 이 화면은 탭이 아니라 쌓인 화면이라, 설정에서 로그아웃하고 다른 계정으로 들어온 뒤 뒤로 가기로 다시 나타날 수
-  // 있다. 그때 앞 계정의 이름·이메일·활동 수가 새 값이 올 때까지 보이지 않게 먼저 비운다.
+  // 있다. 그때 앞 계정의 이름·이메일이 새 값이 올 때까지 보이지 않게 먼저 비운다.
   const shownOwnerRef = useRef<string | null>(null);
   shownOwnerRef.current = profile?.userId ?? null;
   useFocusEffect(
@@ -241,7 +187,6 @@ export default function ProfileScreen() {
         if (!active || shownOwnerRef.current === null || shownOwnerRef.current === owner) return;
         setProfile(null);
         setAvatar(null);
-        setStats(EMPTY_STATS);
       });
       return () => {
         active = false;
@@ -418,34 +363,6 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        {/* 활동 통계 카드 */}
-        <View style={styles.statsContainer}>
-          <View style={styles.statsRow}>
-            <StatCard
-              icon={PenSquare}
-              label="작성글"
-              value={stats.postCount}
-              onPress={() => router.push({ pathname: "/community/my-posts" })}
-            />
-            <StatCard
-              icon={MessageCircle}
-              label="댓글"
-              value={stats.commentCount}
-            />
-            <StatCard
-              icon={Bookmark}
-              label="북마크"
-              value={stats.bookmarkCount}
-              onPress={() => router.push({ pathname: "/community/my-bookmarks" })}
-            />
-            <StatCard
-              icon={ThumbsUp}
-              label="받은 추천"
-              value={stats.totalUpvotes}
-            />
-          </View>
-        </View>
-
         {/* 웨딩 준비 메뉴 */}
         <View style={styles.menuWrapper}>
           <Text style={styles.menuSectionTitle}>웨딩 준비</Text>
@@ -475,32 +392,6 @@ export default function ProfileScreen() {
               icon={BookOpen}
               label="결혼 예절 안내"
               onPress={() => router.push({ pathname: "/etiquette" as const })}
-              isLast
-            />
-          </View>
-
-          {/* 커뮤니티 메뉴 */}
-          <Text style={styles.menuSectionTitle}>커뮤니티</Text>
-          <View style={styles.menuSection}>
-            <MenuItem
-              icon={PenSquare}
-              label="내 글"
-              onPress={() => router.push({ pathname: "/community/my-posts" })}
-            />
-            <MenuItem
-              icon={Bookmark}
-              label="내 북마크"
-              onPress={() => router.push({ pathname: "/community/my-bookmarks" })}
-            />
-            <MenuItem
-              icon={Users}
-              label="내 동기방"
-              onPress={() => router.push({ pathname: "/community/cohort-discovery" })}
-            />
-            <MenuItem
-              icon={Ban}
-              label="차단 관리"
-              onPress={() => router.push({ pathname: "/community/blocked-users" as never })}
               isLast
             />
           </View>
@@ -566,34 +457,6 @@ export default function ProfileScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-/* 활동 통계 카드 컴포넌트 */
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  onPress,
-}: {
-  icon: typeof PenSquare;
-  label: string;
-  value: number;
-  onPress?: () => void;
-}) {
-  return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.statCard,
-        pressed && onPress && { opacity: 0.85, transform: [{ scale: 0.96 }] },
-      ]}
-      onPress={onPress}
-      disabled={!onPress}
-    >
-      <Icon size={16} color={colors.rose[500]} />
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -764,37 +627,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "NotoSansKR_400Regular",
     color: colors.paper.onInkSoft,
-  },
-
-  /* 활동 통계 */
-  statsContainer: {
-    paddingHorizontal: 20,
-    marginTop: -14,
-  },
-  statsRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 8,
-    alignItems: "center",
-    gap: 4,
-    ...CARD_SHADOW,
-    shadowOpacity: 0.06,
-  },
-  statValue: {
-    fontSize: 20,
-    fontFamily: "CormorantGaramond_600SemiBold",
-    color: colors.noir[800],
-  },
-  statLabel: {
-    fontSize: 11,
-    fontFamily: "NotoSansKR_400Regular",
-    color: colors.textSecondary,
   },
 
   /* 메뉴 영역 */

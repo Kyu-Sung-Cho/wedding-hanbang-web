@@ -9,13 +9,18 @@ const tabsLayoutSource = readFileSync(resolve(testDir, "../../app/(tabs)/_layout
 const communitySource = readFileSync(resolve(testDir, "../../app/community/index.tsx"), "utf8");
 const postDetailSource = readFileSync(resolve(testDir, "../../app/community/post/[id].tsx"), "utf8");
 
-// 2026-11-13: 커뮤니티는 탭 밖 화면이 됐다. 탭 틀은 데워 둘 피드를 계속 막고 계정이 바뀌면 탭을 다시
-// 그린다. 커뮤니티 화면은 스스로 보는 사람을 정해 다시 그린다(`twoSurfaceTabs.test.mjs`).
-test("the tabs layout fences warmup data and remounts its screens when the viewer changes", () => {
+// 2026-11-13: 커뮤니티는 탭 밖 화면이 됐다. 커뮤니티 화면은 스스로 보는 사람을 정해 다시 그린다
+// (`twoSurfaceTabs.test.mjs`). 2026-11-21 커뮤니티를 닫으며 탭 틀이 로그인 확인 뒤 피드를 미리 데워 캐시에
+// 넣던 일을 뺐다. 계정이 바뀌면 캐시 주인을 바꾸고 탭을 다시 그리는 계정 경계는 남는다.
+test("the tabs layout warms no community feed but still remounts its screens when the viewer changes", () => {
   assert.match(tabsLayoutSource, /setCommunityCacheViewer/);
   assert.match(tabsLayoutSource, /captureCommunityCacheScope/);
-  assert.match(tabsLayoutSource, /isCommunityCacheScopeCurrent/);
   assert.match(tabsLayoutSource, /key=\{communityViewerKey\}/);
+  // 주석은 걷는다 — 뺀 이유를 적은 주석이 빨간불을 만들면 안 된다.
+  const code = tabsLayoutSource
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1 ");
+  assert.doesNotMatch(code, /putCachedCommunity(?:Feed|Posts)|getCachedCommunityFeed|isCommunityCacheScopeCurrent/);
 });
 
 test("the community screen uses scoped feed and cohort caches with stale-response guards", () => {

@@ -317,6 +317,27 @@ test("a lost plan response never advances a baseline or starts the profile write
   assert.equal(harness.state().saved, false);
 });
 
+test("without the community nickname field, a save never sends a nickname and leaves the server's as it is", async () => {
+  // 2026-11-21 커뮤니티를 닫으며 설정의 「커뮤니티 별명」 칸을 뺐다. 폼에 남은 별명이 비었거나 서버와 달라도
+  // 저장에 싣지 않는다. 빈 값이 실리면 저장 전체가 화면에 없는 칸의 형식 오류로 막히고, 다른 값이 실리면
+  // 사용자가 볼 수 없는 별명이 바뀐다.
+  for (const leftover of ["", "옛 별명"]) {
+    const harness = mixedSaveHarness({ failProfile: false });
+    harness.edit({ communityNickname: leftover });
+    await harness.save();
+    const patches = harness.requests
+      .filter((item) => item.options?.method === "PATCH")
+      .map((item) => JSON.parse(item.options.body));
+    assert.equal(patches.length, 2, `${JSON.stringify(leftover)}: 식장·이름 저장이 서버까지 가지 않았다`);
+    for (const body of patches) {
+      assert.equal("community_nickname" in (body.changes ?? body), false, `${JSON.stringify(leftover)}: 별명이 저장에 실렸다`);
+    }
+    assert.equal(harness.server.settings.community_nickname, "원래 별명");
+    assert.equal(harness.server.settings.name, "바꾼 이름");
+    assert.deepEqual(harness.alerts, []);
+  }
+});
+
 test("a double save while the plan response is pending sends each mutation only once", async () => {
   let release;
   let started;

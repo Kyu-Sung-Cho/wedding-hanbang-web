@@ -47,8 +47,10 @@ function chain(result) {
 
 function harness({ avatarResponses }) {
   let sessionUser = OWNER;
-  const state = { profile: null, avatar: null, stats: null };
+  const state = { profile: null, avatar: null };
   const avatarCalls = [];
+  // 화면이 실제로 읽은 표와 API. 2026-11-21 커뮤니티를 닫은 뒤로는 커뮤니티 쪽 읽기가 하나도 없어야 한다.
+  const reads = { tables: [], api: [] };
   const queue = [...avatarResponses];
   const setState = (key) => (next) => { state[key] = typeof next === "function" ? next(state[key]) : next; };
   const avatarFetch = async (expected, path, options) => {
@@ -61,20 +63,21 @@ function harness({ avatarResponses }) {
         getUser: async () => ({ data: { user: { id: OWNER, email: "a@example.com" } } }),
         getSession: async () => ({ data: { session: sessionUser ? { user: { id: sessionUser } } : null } }),
       },
-      from: (table) => chain(
-        table === "profiles" ? { data: { name: "민지", role: "bride", couple_id: null } }
-          : table === "community_bookmarks" ? { count: 0 }
-            : { data: null },
-      ),
+      from: (table) => {
+        reads.tables.push(table);
+        return chain(table === "profiles" ? { data: { name: "민지", role: "bride", couple_id: null } } : { data: null });
+      },
     },
     apiFetchForExpectedUser: avatarFetch,
     apiFetchForExpectedUserQuiet: avatarFetch,
-    apiJson: async () => ({ profile: null, actualPostCount: 0 }),
+    apiJson: async (path) => {
+      reads.api.push(path);
+      return { profile: null, actualPostCount: 0 };
+    },
     parseProfileAvatarResponse: avatar.parseProfileAvatarResponse,
     // 실제 헬퍼를 쓰되 타임아웃만 짧게 — 응답 없는 요청이 테스트를 15초 붙잡지 않게 한다.
     readProfileAvatarForDisplay: (ownerId, request) => avatar.readProfileAvatarForDisplay(ownerId, request, 100),
     calcDday: () => null,
-    setStats: setState("stats"),
     setProfile: setState("profile"),
     setAvatar: setState("avatar"),
     avatarReadSeqRef: { current: 0 },
@@ -82,7 +85,7 @@ function harness({ avatarResponses }) {
   };
   const loadProfile = new Function("bindings", `with (bindings) { ${loadProfileCode}; return loadProfile; }`)(bindings);
   const displayed = () => (state.profile && state.avatar?.userId === state.profile.userId ? state.avatar.avatarUrl : null);
-  return { state, bindings, loadProfile, displayed, avatarCalls, switchAccount: (id) => { sessionUser = id; } };
+  return { state, bindings, loadProfile, displayed, avatarCalls, reads, switchAccount: (id) => { sessionUser = id; } };
 }
 
 const json = (status, body) => new globalThis.Response(JSON.stringify(body), { status });
@@ -141,6 +144,18 @@ test("an older avatar response cannot overwrite a newer read or an editor save",
   pending.resolve(json(200, { avatar_url: null, revision: null }));
   await flush();
   assert.equal(saved.displayed(), "🐰");
+});
+
+test("opening 내 정보 sends no community request", async () => {
+  // 2026-11-21 커뮤니티를 닫았다. 예전에는 화면에 들어올 때마다 /api/community/profile 과 community_bookmarks
+  // 수를 읽었다(웹은 이제 503 을 돌려준다). 이름·아바타는 그대로 읽는다.
+  const h = harness({ avatarResponses: [json(200, { avatar_url: null, revision: null })] });
+  await h.loadProfile();
+  await flush();
+  assert.equal(h.state.profile?.name, "민지");
+  assert.deepEqual(h.reads.api, [], "내 정보가 커뮤니티 API 를 부른다");
+  assert.deepEqual(h.reads.tables.filter((table) => table.startsWith("community")), [], "내 정보가 커뮤니티 표를 읽는다");
+  assert.deepEqual(h.avatarCalls.map((call) => call.path), ["/api/profile/avatar"]);
 });
 
 test("an avatar that arrives after an account switch is not applied", async () => {

@@ -1,55 +1,32 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, InteractionManager, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Text } from "@/components/ui/AppText";
 import { Redirect, Tabs } from "expo-router";
 import { colors, invitationPalette } from "@hanbang/design-tokens";
 import { HOME_COPY } from "@hanbang/shared/invitation";
 import InvitationTabsBar from "@/components/invitationLive/InvitationTabsBar";
-import { apiJson } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { PrimaryButton } from "@/components/ui/AppUI";
 import {
   captureCommunityCacheScope,
-  getCachedCommunityFeed,
-  isCommunityCacheScopeCurrent,
-  putCachedCommunityFeed,
-  putCachedCommunityPosts,
   setCommunityCacheViewer,
-  type CachedCommunityPost,
 } from "@/lib/communityPostCache";
-import { parseCommunityPostTrust } from "@/lib/communityTrust.mjs";
 
-const COMMUNITY_WARM_LIMIT = 12;
 type AuthStatus = "checking" | "authenticated" | "guest" | "error";
-
-type WarmedCommunityPost = CachedCommunityPost & {
-  images?: string[] | null;
-};
-
-function normalizeWarmPost(value: unknown): CachedCommunityPost | null {
-  const trust = parseCommunityPostTrust(value);
-  if (!trust || !value || typeof value !== "object" || Array.isArray(value)) return null;
-  const post = value as WarmedCommunityPost;
-  return {
-    ...post,
-    content_origin: trust.contentOrigin,
-    ad_disclosure: trust.adDisclosure,
-    sponsorship_detail: trust.sponsorshipDetail,
-    is_resolved: trust.isResolved,
-    under_review: trust.underReview,
-    image_urls: post.image_urls ?? post.images ?? [],
-  };
-}
 
 /**
  * 하단 메뉴는 넷이다: 홈·아모라와 대화·준비 순서·일정(2026-11-17 파운더 디자인 아티팩트, 원문: 이 디자인
  * 완전 같아야해). 2026-11-13 의 "라운지·아모라 둘"을 뒤집는다. 메뉴는 아티팩트의 떠 있는 알약
  * (`InvitationTabBar`)이고 화면 위에 겹쳐 그려진다 — 탭 화면은 메뉴 높이만큼 아래를 비운다.
- * 커뮤니티와 내 정보는 여전히 탭이 아니다. 내 정보는 홈 오른쪽 위 머리글자에서 연다(`app/profile.tsx`),
- * 커뮤니티는 내 정보에서 연다. 이 폴더에 파일을 더 두면 Expo Router 가 선언하지 않아도 탭으로 올린다.
+ * 커뮤니티와 내 정보는 여전히 탭이 아니다. 내 정보는 홈 오른쪽 위 머리글자에서 연다(`app/profile.tsx`).
+ * 커뮤니티는 2026-11-21 결정으로 닫아 내 정보에서도 열지 않는다. 이 폴더에 파일을 더 두면 Expo Router 가
+ * 선언하지 않아도 탭으로 올린다.
  *
  * 공개 탭(커뮤니티)이 빠져서 탭 안은 전부 로그인한 사람의 자리다. 로그아웃 상태면 어느 탭이든
- * 로그인으로 보낸다. 로그인 없이 커뮤니티 글을 읽는 길은 탭 밖 커뮤니티 화면에 그대로 있다.
+ * 로그인으로 보낸다.
+ *
+ * 로그인을 확인한 뒤 커뮤니티 피드를 미리 데워 두던 요청(`/api/community/posts`)도 커뮤니티를 닫으며 뺐다.
+ * 보는 사람이 바뀌면 커뮤니티 캐시의 주인을 바꾸고 탭을 다시 그리는 일은 계정 경계라 그대로 둔다.
  */
 export default function TabsLayout() {
   const [authStatus, setAuthStatus] = useState<AuthStatus>("checking");
@@ -102,43 +79,6 @@ export default function TabsLayout() {
       subscription.unsubscribe();
     };
   }, [authAttempt]);
-
-  useEffect(() => {
-    if (authStatus === "checking") return;
-
-    let cancelled = false;
-
-    async function warmCommunityFeed() {
-      if (getCachedCommunityFeed("all")) return;
-      const cacheScope = captureCommunityCacheScope();
-
-      try {
-        const data = await apiJson<{ posts?: unknown }>(
-          `/api/community/posts?sort=new&limit=${COMMUNITY_WARM_LIMIT}`
-        );
-        if (cancelled || !isCommunityCacheScopeCurrent(cacheScope)) return;
-
-        if (!Array.isArray(data.posts)) return;
-        const posts = data.posts
-          .map(normalizeWarmPost)
-          .filter((post): post is CachedCommunityPost => post !== null);
-        putCachedCommunityFeed("all", posts, cacheScope);
-        putCachedCommunityPosts(posts, cacheScope);
-      } catch {
-        // Best-effort warmup. The community screen still performs its own load.
-      }
-    }
-
-    // 홈의 첫 화면 전환과 핵심 데이터 로드를 먼저 끝낸 뒤 보조 피드를 데운다. 커뮤니티는 이제 탭이
-    // 아니라 라운지 칸에서 여는 화면이지만, 누르자마자 글이 보이도록 데워 두는 것은 같다.
-    const warmTask = InteractionManager.runAfterInteractions(
-      warmCommunityFeed,
-    );
-    return () => {
-      cancelled = true;
-      warmTask.cancel();
-    };
-  }, [authStatus, communityViewerKey]);
 
   if (authStatus === "checking") {
     return (

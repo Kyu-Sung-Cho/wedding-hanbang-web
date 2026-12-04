@@ -12,9 +12,8 @@ import { holdsUnsavedWork } from "../lib/webviewUnsavedWork.mjs";
  *
  * 1. **자리.** 웨딩코드는 로그인 뒤 내비게이션에 넣지 않기로 했다(2026-08-27 결정,
  *    웹은 `mvpDirection.test.ts` 가 든다). 앱에서 그 결정에 해당하는 자리는 하단 탭이다.
- *    라운지 본문 카드와 로그인 화면 링크로만 두고, 탭에 올라오면 여기서 빨간불이 난다.
- *    로그인 화면에도 두는 이유는 웨딩코드가 계정 없이 끝나기 때문이다 — 웹 로그인
- *    화면과 같은 자리에 같은 문을 둔다.
+ *    라운지 본문 카드로만 두고, 탭에 올라오면 여기서 빨간불이 난다. 로그인 화면 링크는
+ *    2026-11-21 웨딩코드를 내리며 뺐다(아래 검사가 다시 생기지 않게 든다).
  * 2. **목적지.** 앱에 사본을 만들지 않고 웹 화면을 웹뷰로 연다. 사이트 주소는 하드코딩
  *    하지 않고 `resolveMobileSiteOrigin` 을 거친다 — 개발 빌드가 운영 화면을 열지
  *    않도록. 예절 안내가 죽은 주소를 가리켜 404 웹뷰를 열었던 적이 있다.
@@ -94,7 +93,7 @@ test("라운지 카드(WeddingHomeExperience)는 웨딩코드로 가고 선을 �
 test("2026-11-17 홈은 라운지 카드 묶음을 걸지 않는다 — 로그인한 앱 안의 웨딩코드 입구는 지금 없다", () => {
   // 2026-11-17 파운더 디자인 아티팩트(원문: 이 디자인 완전 같아야해): 홈은 `InvitationHome` 이고 예전 라운지 본문
   // (`WeddingHomeExperience`, 위 카드가 사는 곳)을 그리지 않는다. 위 카드 검사는 카드가 다시 걸릴 때를 위해 남긴다.
-  // 로그인 화면의 입구(아래)는 그대로다. 이 검사가 빨개지면 카드가 다시 걸린 것이니 위 문구 검사가 다시 본론이 된다.
+  // 로그인 화면의 입구도 2026-11-21 에 뺐다(아래 검사). 이 검사가 빨개지면 카드가 다시 걸린 것이니 위 문구 검사가 다시 본론이 된다.
   const home = source("app/(tabs)/lounge.tsx");
   assert.doesNotMatch(home, /import WeddingHomeExperience\b/u);
   assert.doesNotMatch(home, /<WeddingHomeExperience\b/u);
@@ -129,9 +128,12 @@ test("카드가 자기 글을 화면 낭독기에게서 숨기지 않는다", ()
   );
 });
 
-test("로그인 화면에서 계정 없이 먼저 해볼 수 있다", () => {
-  assert.match(login, /로그인 없이 웨딩코드로 원하는 것 먼저 보기/);
-  assert.match(login, /router\.push\(\{ pathname: "\/wedding-code" \}\)/);
+test("로그인 화면에는 웨딩코드로 가는 문이 없다", () => {
+  // 2026-11-21 파운더 결정으로 웨딩코드를 내렸다. 웹은 그 주소를 라운지로 돌려보내므로, 앱 로그인 화면의
+  // 「로그인 없이 웨딩코드로 원하는 것 먼저 보기」 링크도 뺐다. 주석은 걷고 코드만 본다.
+  const code = withoutComments(login);
+  assert.doesNotMatch(code, /웨딩코드/u, "로그인 화면에 웨딩코드 문구가 남았다");
+  assert.doesNotMatch(code, /wedding-code/u, "로그인 화면이 아직 웨딩코드 화면을 연다");
 });
 
 test("하단 탭에는 올리지 않는다", () => {

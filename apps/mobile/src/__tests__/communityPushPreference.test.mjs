@@ -15,7 +15,7 @@ function withoutBlockComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//gu, "");
 }
 
-test("community reply push is a separate explicit default-off preference", async () => {
+test("community reply push stays an explicit default-off preference, and settings no longer shows community rows", async () => {
   const [control, settings] = await Promise.all([
     readFile(
       new URL("../components/settings/CommunityReplyPushPreferenceControl.tsx", import.meta.url),
@@ -24,7 +24,13 @@ test("community reply push is a separate explicit default-off preference", async
     readFile(new URL("../../app/settings/index.tsx", import.meta.url), "utf8"),
   ]);
 
-  assert.match(settings, /CommunityReplyPushPreferenceControl/u);
+  // 2026-11-21 커뮤니티를 닫으며 설정에서 「커뮤니티 답글 푸시」 줄과 「커뮤니티 별명」 칸을 뺐다. 줄 끝 주석까지
+  // 걷은 코드에 그 이름도, 화면 글자 "커뮤니티"도 없어야 한다(`https://` 의 `//` 는 남긴다). 아래 문구 검사는
+  // 컨트롤 파일이 남아 있는 동안 그 약속이 그대로인지 본다.
+  const settingsCode = withoutBlockComments(settings).replace(/(^|[^:"'`\\])\/\/.*$/gmu, "$1 ");
+  assert.doesNotMatch(settingsCode, /CommunityReplyPushPreferenceControl/u, "설정에 커뮤니티 답글 푸시 줄이 남았다");
+  assert.doesNotMatch(settingsCode, /커뮤니티/u, "설정 화면에 커뮤니티 칸(별명 등)이 남았다");
+  assert.doesNotMatch(settingsCode, /updateField\("communityNickname"/u, "설정이 아직 커뮤니티 별명을 고치게 한다");
 
   // 긍정 단언도 **주석을 걷은** 소스에 건다. 적대적 검토가 재현한 것: 사용자용
   // <Text> 블록을 지우고 그 문구를 설명 주석 안으로 옮겨도 이 스위트가 초록이었다.
