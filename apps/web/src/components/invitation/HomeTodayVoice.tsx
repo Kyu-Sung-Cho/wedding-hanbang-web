@@ -38,26 +38,40 @@ function charCount(line: string): number {
  * 없이 글을 한 번에 보이고 빛만 한 번 바꾼다. 읽어 주는 글은 처음부터 다 있다(보이는 글자만 늘어난다). 자리는 다 말한
  * 글만큼 미리 잡아 두어 아래 칸이 밀리지 않는다. 문장을 나누는 규칙은 대화 구슬과 같은 `countSentenceStarts` 다.
  *
+ * 말할지는 처음 그릴 때 한 번 정한다. 말하기 시작한 뒤 부르는 쪽이 `speak` 을 내려도 하던 말은 끝까지 한다. 정말 말을
+ * 시작한 때(기다림이 끝나고 첫 물결이 날 때) `onStart` 를 한 번 부른다. 그 전에 떠나거나, 그때 이 자리가 숨은 칸
+ * (`hidden`, 넓은 화면의 다른 탭) 안이면 말하지 않고 글만 보이며 `onStart` 도 부르지 않는다. 그래서 하루 한 번 기억은 실제로
+ * 말한 날만 남는다.
+ *
  * 줄이 바뀌면 부르는 쪽이 `key` 를 바꿔 새로 그린다.
  */
 export default function HomeTodayVoice({
   lines,
   speak,
   orbSize,
+  onStart,
 }: {
   lines: readonly string[];
   speak: boolean;
   orbSize: number;
+  onStart?: () => void;
 }) {
   const voiceRef = useRef<AmoraOrbVoice | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onStartRef = useRef(onStart);
   const text = lines.join("\n");
+  const [speakOnMount] = useState(speak);
   const [shown, setShown] = useState<readonly number[]>(() =>
-    lines.map((line) => (speak && !prefersReducedMotion() ? 0 : charCount(line))),
+    lines.map((line) => (speakOnMount && !prefersReducedMotion() ? 0 : charCount(line))),
   );
   const [mood, setMood] = useState<"calm" | "speaking">("calm");
 
   useEffect(() => {
-    if (!speak) return;
+    onStartRef.current = onStart;
+  });
+
+  useEffect(() => {
+    if (!speakOnMount) return;
     const said = text.split("\n");
     const { chat } = amoraOrb.voice;
     let cancelled = false;
@@ -81,6 +95,12 @@ export default function HomeTodayVoice({
       const reduce = prefersReducedMotion();
       await wait(reduce ? REDUCED_START_DELAY_MS : START_DELAY_MS);
       if (cancelled) return;
+      if (rootRef.current?.closest("[hidden]")) {
+        // 보이지 않는 칸이다. 말하지 않고 글만 둔다(이 날은 아직 말하지 않은 것으로 남는다).
+        setShown(said.map(charCount));
+        return;
+      }
+      onStartRef.current?.();
       if (reduce) {
         // 글은 처음부터 다 보인다. 말했다는 표시로 빛만 한 번 바꾼다.
         voiceRef.current?.pulse(1);
@@ -127,10 +147,10 @@ export default function HomeTodayVoice({
       for (const handle of timers) window.clearTimeout(handle);
       timers.clear();
     };
-  }, [speak, text]);
+  }, [speakOnMount, text]);
 
   return (
-    <div className="flex items-start gap-3" data-home-voice={speak ? "speak" : "still"}>
+    <div ref={rootRef} className="flex items-start gap-3" data-home-voice={speakOnMount ? "speak" : "still"}>
       <AmoraOrb size={orbSize} mood={mood} voiceRef={voiceRef} className="flex-none" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-1">
         {lines.map((line, index) => (

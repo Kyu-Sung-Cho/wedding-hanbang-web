@@ -119,6 +119,7 @@ function TodaySection({
  *     앞줄(조건 묻기)은 정해진 주소(첫 대화를 다시 여는 주소)로 간다.
  *   - `decideStatus`: 정할 것을 읽지 못했을 때 그 칸에 두는 상태 줄(다시 불러오기).
  *   - `speak`: 오늘 처음 연 화면이면 구슬이 한 글자씩 말한다. 아니면 글을 한 번에 보인다.
+ *   - `onSpeakStart`: 구슬이 정말 말을 시작했을 때 한 번(하루 한 번 기억을 그때 남긴다).
  */
 export default function HomeToday({
   model,
@@ -127,6 +128,7 @@ export default function HomeToday({
   lead,
   decideStatus,
   speak,
+  onSpeakStart,
 }: {
   model: HomeTodayModel;
   variant: keyof typeof ORB_SIZE;
@@ -134,11 +136,18 @@ export default function HomeToday({
   lead?: InvitationLeadDecision;
   decideStatus?: ReactNode;
   speak: boolean;
+  onSpeakStart?: () => void;
 }) {
   return (
     <div className="flex flex-col gap-6" data-home-today={variant}>
       {model.lines.length > 0 ? (
-        <HomeTodayVoice key={model.lines.join("\n")} lines={model.lines} speak={speak} orbSize={ORB_SIZE[variant]} />
+        <HomeTodayVoice
+          key={model.lines.join("\n")}
+          lines={model.lines}
+          speak={speak}
+          orbSize={ORB_SIZE[variant]}
+          onStart={onSpeakStart}
+        />
       ) : null}
       {model.sections.length > 0 ? (
         <div className="flex flex-col gap-4">

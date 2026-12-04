@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   buildHomeToday,
   journeyNextItem,
@@ -41,23 +41,33 @@ function useViewerName(): string | null {
  *     보내기 스위치 꺼짐). 1단계 비서(#538)가 들어온 뒤 서버에서 채운다.
  *   - 다음 안내: 준비 순서의 지금 단계 다음 단계.
  *
- * 구슬은 하루에 한 번(사람마다, 한국 날짜로) 처음 받은 줄을 말한다(`homeVoiceMemory`). 오늘 이미 말했으면 글만 보인다.
+ * 구슬은 하루에 한 번(사람마다, 한국 날짜로) 말한다(`homeVoiceMemory`). 오늘 이미 말했으면 글만 보인다. 그날을 적는 것은
+ * 구슬이 정말 말을 시작한 때다(들어오고 0.9초 안에 떠났거나 숨은 칸이었으면 아직 말하지 않은 날로 남는다). 말을 시작한 뒤
+ * 줄이 바뀌면(할 일을 다시 읽어 맨 앞 줄이 달라지면) 새 줄은 글로만 보이고, 같은 날 다시 말하지 않는다. 계정이 바뀌면
+ * 처음부터 다시 판단한다.
  */
-export default function LiveHomeToday({
-  variant,
-  home,
-  journeyRows,
-  leadDecision,
-  onRetry,
-}: {
+type LiveHomeTodayProps = {
   variant: "home" | "web";
   home: InvitationHomeResponse;
   journeyRows: readonly JourneyRow[];
   leadDecision?: InvitationLeadDecision;
   /** 정할 것을 읽지 못했을 때 그 칸의 다시 불러오기. */
   onRetry: () => void;
-}) {
+};
+
+export default function LiveHomeToday(props: LiveHomeTodayProps) {
   const { owner } = useLiveIdentity();
+  return <LiveHomeTodayFor key={owner ?? ""} owner={owner} {...props} />;
+}
+
+function LiveHomeTodayFor({
+  owner,
+  variant,
+  home,
+  journeyRows,
+  leadDecision,
+  onRetry,
+}: LiveHomeTodayProps & { owner: string | null }) {
   const viewerName = useViewerName();
   const unavailable = home.degraded.includes("decisions");
   const model = buildHomeToday({
@@ -68,14 +78,13 @@ export default function LiveHomeToday({
     waiting: [],
     next: present(journeyNextItem(journeyRows)),
   });
-  const linesKey = model.lines.join("\n");
-  // 오늘 처음 연 화면이면 처음 받은 줄을 한 번 말한다. 여기서는 읽기만 하고, 말했다고 적는 것은 아래 효과가 한다.
-  const [speakKey] = useState(() =>
-    owner !== null && model.lines.length > 0 && !hasSpokenToday(owner) ? linesKey : null,
-  );
-  useEffect(() => {
-    if (owner !== null && speakKey !== null) rememberSpokeToday(owner);
-  }, [owner, speakKey]);
+  // 오늘 이 사람에게 아직 말하지 않았는가(여기서는 읽기만 한다). 말을 시작하면 그날을 적고 다시 말하지 않는다.
+  const [allowed] = useState(() => owner !== null && !hasSpokenToday(owner));
+  const [started, setStarted] = useState(false);
+  const handleSpeakStart = useCallback(() => {
+    if (owner !== null) rememberSpokeToday(owner);
+    setStarted(true);
+  }, [owner]);
 
   return (
     <HomeToday
@@ -83,7 +92,8 @@ export default function LiveHomeToday({
       variant={variant}
       resolveRoute={liveRoute}
       lead={leadDecision}
-      speak={speakKey === linesKey}
+      speak={allowed && !started}
+      onSpeakStart={handleSpeakStart}
       decideStatus={
         unavailable ? (
           <div className="flex flex-col gap-2">

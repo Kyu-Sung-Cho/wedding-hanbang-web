@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ASK_CONDITIONS_COPY,
@@ -25,6 +25,7 @@ import { ymdInKst } from "@/lib/utils/kstDate";
 
 import { readFirstChatLater, resetFirstChatLaterForTest } from "../firstChatLater";
 import { homeVoiceStorageKey, resetHomeVoiceMemoryForTest } from "../homeVoiceMemory";
+import LiveHomeToday from "../LiveHomeToday";
 import LiveLounge from "../LiveLounge";
 import { ACTIVITY, MISSING_CONDITIONS, conditionsResponse, hallsResponse, homeResponse, journeyResponse } from "./liveFixtures";
 import { apiError, buttonNamed, cleanup, clearWide, click, json, linkTo, mockApi, mockWide, render, text } from "./liveTestKit";
@@ -323,6 +324,11 @@ describe("홈의 오늘(구슬 시안 ③: 하루 한 번 말하는 구슬과 �
     routes();
     const first = await render(<LiveLounge />);
     expect(first.container.querySelector("[data-home-voice]")?.getAttribute("data-home-voice")).toBe("speak");
+    // 그날은 구슬이 정말 말을 시작할 때(들어오고 0.9초 뒤) 적는다.
+    expect(window.localStorage.getItem(homeVoiceStorageKey("user-1"))).toBeNull();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    });
     expect(window.localStorage.getItem(homeVoiceStorageKey("user-1"))).toBe(ymdInKst());
     await cleanup();
 
@@ -330,6 +336,33 @@ describe("홈의 오늘(구슬 시안 ③: 하루 한 번 말하는 구슬과 �
     const second = await render(<LiveLounge />);
     expect(second.container.querySelector("[data-home-voice]")?.getAttribute("data-home-voice")).toBe("still");
     expect(spokenLines(second.container)).toHaveLength(2);
+  });
+
+  it("말을 시작한 뒤 할 일을 다시 읽어 줄이 바뀌거나 처음 줄로 돌아와도 같은 날 다시 말하지 않는다", async () => {
+    const voiceState = (scope: ParentNode) => scope.querySelector("[data-home-voice]")?.getAttribute("data-home-voice");
+    const homeA = homeResponse();
+    const homeB = homeResponse({ home: { ...homeA.home, decisions: homeA.home.decisions.slice(1) } });
+    const view = await render(<LiveHomeToday variant="home" home={homeA} journeyRows={[]} onRetry={() => undefined} />);
+    expect(voiceState(view.container)).toBe("speak");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    });
+    await view.rerender(<LiveHomeToday variant="home" home={homeB} journeyRows={[]} onRetry={() => undefined} />);
+    expect(spokenLines(view.container)[1]).toBe(HOME_TODAY_COPY.focus(homeB.home.decisions[0].title));
+    expect(voiceState(view.container), "바뀐 줄을 또 말했다").toBe("still");
+    await view.rerender(<LiveHomeToday variant="home" home={homeA} journeyRows={[]} onRetry={() => undefined} />);
+    expect(voiceState(view.container), "처음 줄로 돌아오자 또 말했다").toBe("still");
+  });
+
+  it("말을 시작하기 전에(0.9초 안에) 떠나면 그날은 아직 말하지 않은 날로 남아 다음에 열 때 말한다", async () => {
+    routes();
+    await render(<LiveLounge />);
+    await cleanup();
+    expect(window.localStorage.getItem(homeVoiceStorageKey("user-1"))).toBeNull();
+
+    routes();
+    const again = await render(<LiveLounge />);
+    expect(again.container.querySelector("[data-home-voice]")?.getAttribute("data-home-voice")).toBe("speak");
   });
 
   it("조건이 비어 있으면 조건 묻기 줄이 오늘의 한 가지가 되고, 준비 순서 줄은 두 분 것이 아니라 빠진다", async () => {

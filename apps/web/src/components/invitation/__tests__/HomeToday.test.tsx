@@ -279,6 +279,50 @@ describe("하루 한 번 말하는 구슬", () => {
     expect(vibrate, "떠난 화면이 다음 줄을 말하며 떨었다").toHaveBeenCalledTimes(1);
   });
 
+  it("정말 말을 시작한 때(0.9초 뒤) 시작을 한 번 알린다. 그 전에 떠나면 알리지 않는다", async () => {
+    const onStart = vi.fn();
+    await mount(<HomeToday model={model()} variant="home" resolveRoute={testRoute} speak onSpeakStart={onStart} />);
+    await wait(899);
+    expect(onStart).not.toHaveBeenCalled();
+    await wait(1);
+    expect(onStart).toHaveBeenCalledTimes(1);
+    await wait(10_000);
+    expect(onStart, "줄마다·문장마다 다시 알렸다").toHaveBeenCalledTimes(1);
+
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    const early = vi.fn();
+    await mount(<HomeToday model={model()} variant="home" resolveRoute={testRoute} speak onSpeakStart={early} />);
+    await wait(500);
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await wait(10_000);
+    expect(early, "말하기 전에 떠났는데 말한 날로 쳤다").not.toHaveBeenCalled();
+  });
+
+  it("숨은 칸(다른 탭) 안이면 말하지 않고 글만 보이며 시작을 알리지 않는다", async () => {
+    const onStart = vi.fn();
+    await mount(
+      <div hidden>
+        <HomeToday model={model()} variant="web" resolveRoute={testRoute} speak onSpeakStart={onStart} />
+      </div>,
+    );
+    await wait(10_000);
+    expect(onStart).not.toHaveBeenCalled();
+    expect(made("amora-orb-ripple")).toHaveLength(0);
+    expect(vibrate).not.toHaveBeenCalled();
+    expect(shown()).toEqual(["민지 님, 오늘은 하나만 정하면 돼요.", "웨딩홀 투어 날짜 잡기부터 해요."]);
+  });
+
+  it("말을 시작한 뒤 부르는 쪽이 말하기를 내려도(다시 그려도) 하던 말은 끝까지 한다", async () => {
+    await mount(<HomeToday model={model()} variant="home" resolveRoute={testRoute} speak />);
+    await wait(1000);
+    await mount(<HomeToday model={model()} variant="home" resolveRoute={testRoute} speak={false} />);
+    await wait(10_000);
+    expect(shown()).toEqual(["민지 님, 오늘은 하나만 정하면 돼요.", "웨딩홀 투어 날짜 잡기부터 해요."]);
+    expect(made("amora-orb-ripple"), "둘째 줄도 말했다").toHaveLength(2);
+  });
+
   it("넓은 화면의 오늘 칸은 대화 칸의 큰 구슬과 겹치지 않게 작은 구슬(36)을 쓴다", async () => {
     await mount(<HomeToday model={model()} variant="web" resolveRoute={testRoute} speak={false} />);
     expect(container.querySelector("svg.amora-orb")?.getAttribute("width")).toBe("36");
