@@ -3,16 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import { amoraOrb } from "@hanbang/design-tokens";
 import { getAmoraVisibleText } from "@hanbang/shared/amora-visible-text";
-import { orbSpeechCue, type OrbSpeechCue } from "@hanbang/shared/invitation";
+import {
+  ORB_BEATS_START,
+  chatOrbBeat,
+  chatOrbMood,
+  orbSpeechCue,
+  type ChatOrbMood,
+  type OrbBeats,
+  type OrbSpeechCue,
+} from "@hanbang/shared/invitation";
 
 import AmoraOrb, { type AmoraOrbVoice } from "@/components/ui/AmoraOrb";
 import { buzzSpeech } from "@/lib/amora/speechVibration";
 import { useChatStore } from "@/stores/chatStore";
 
-export type ChatOrbMood = "calm" | "working" | "speaking";
-
-/** 마지막 숨과 마지막 문장 신호의 시각(ms). 대화는 랜딩보다 드물게 움직인다(`amoraOrb.voice.chat`). */
-type OrbBeats = { pulse: number; sentence: number };
+export type { ChatOrbMood };
 
 function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -24,23 +29,25 @@ function now(): number {
 
 /**
  * 글이 늘어난 만큼 오브를 움직인다. 새 문장이면 물결과 진동(1초에 한 번까지), 글자만 늘었으면 숨(0.24초에 한 번까지).
- * 움직임 줄이기 설정이면 물결 대신 빛만 한 번 바꾸고(오브가 숨을 빛으로 바꾼다), 글자마다는 바꾸지 않는다.
+ * 움직임 줄이기 설정이면 물결 대신 빛만 한 번 바꾸고(오브가 숨을 빛으로 바꾼다), 글자마다는 바꾸지 않는다. 언제 무엇을 낼지는
+ * 앱 대화와 같은 공유 계약(`chatOrbBeat`)이 정한다. 다음 시각을 돌려준다.
  */
-function cueOrb(kind: Exclude<OrbSpeechCue, "none">, voice: AmoraOrbVoice | null, beats: OrbBeats) {
+function cueOrb(kind: Exclude<OrbSpeechCue, "none">, voice: AmoraOrbVoice | null, beats: OrbBeats): OrbBeats {
   const { chat } = amoraOrb.voice;
-  const at = now();
   const reduce = prefersReducedMotion();
-  if (kind === "sentence" && at - beats.sentence >= chat.sentenceGapMs) {
-    beats.sentence = at;
-    beats.pulse = at;
+  const result = chatOrbBeat(kind, now(), beats, {
+    reduceMotion: reduce,
+    pulseGapMs: chat.pulseGapMs,
+    sentenceGapMs: chat.sentenceGapMs,
+  });
+  if (result.beat === "sentence") {
     if (reduce) voice?.pulse(1);
     else voice?.ripple(chat.rippleStrength);
     buzzSpeech();
-    return;
+  } else if (result.beat === "pulse") {
+    voice?.pulse(chat.pulseStrength);
   }
-  if (reduce || at - beats.pulse < chat.pulseGapMs) return;
-  beats.pulse = at;
-  voice?.pulse(chat.pulseStrength);
+  return result.beats;
 }
 
 /**
@@ -60,7 +67,7 @@ export function useChatOrbVoice() {
   const visible = streaming ? getAmoraVisibleText(content, { streaming: true }) : "";
   const voiceRef = useRef<AmoraOrbVoice | null>(null);
   const previous = useRef("");
-  const beats = useRef<OrbBeats>({ pulse: Number.NEGATIVE_INFINITY, sentence: Number.NEGATIVE_INFINITY });
+  const beats = useRef<OrbBeats>(ORB_BEATS_START);
   /** 글자가 멎었을 때의 글. 지금 글과 같으면 다 말한 것이다. */
   const [quietAt, setQuietAt] = useState<string | null>(null);
 
@@ -68,19 +75,13 @@ export function useChatOrbVoice() {
     const before = previous.current;
     previous.current = visible;
     const kind = orbSpeechCue(before, visible);
-    if (kind !== "none") cueOrb(kind, voiceRef.current, beats.current);
+    if (kind !== "none") beats.current = cueOrb(kind, voiceRef.current, beats.current);
     if (!visible.trim()) return;
     const timer = window.setTimeout(() => setQuietAt(visible), amoraOrb.voice.chat.quietAfterMs);
     return () => window.clearTimeout(timer);
   }, [visible]);
 
-  const mood: ChatOrbMood = !streaming
-    ? "calm"
-    : !visible.trim()
-      ? "working"
-      : quietAt === visible
-        ? "calm"
-        : "speaking";
+  const mood: ChatOrbMood = chatOrbMood(streaming ? visible : null, quietAt);
   return { mood, voiceRef };
 }
 

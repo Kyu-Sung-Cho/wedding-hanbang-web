@@ -122,10 +122,12 @@ test("홈은 이 카드 대신 서버가 만든 '두 분이 정할 것'으로 �
     "utf8",
   );
   assert.match(homeRoute, /readAmoraActionSnapshot\(supabase, context\.coupleId, getAmoraActions\(progress\), "open"\)/u);
-  // 할 일을 못 읽으면 빈 목록으로 숨기지 않고 알린다. 홈은 그때 다시 불러오라는 줄을 둔다.
-  // 조건을 묻는 맨 앞 줄(첫 대화를 건너뛴 커플)이 있어도 그 줄은 남고, "정할 것이 없어요"만 그 줄과 어긋나 뺀다.
+  // 할 일을 못 읽으면 빈 목록으로 숨기지 않고 알린다. 홈은 그때 그 칸에 그렇다고 말한다.
+  // 2026-12-04(구슬 시안 ③): 목록 자리는 홈의 오늘이 맡는다. 칸은 웹과 같은 공유 계약(`buildLoungeHomeToday`)이 홈 응답으로
+  // 만든다. 조건을 묻는 맨 앞 줄(첫 대화를 건너뛴 커플)이 있어도 그 줄은 남고, "정할 것이 없어요"는 그 줄과 어긋나 나오지 않는다.
   assert.match(homeRoute, /degraded\.push\("decisions"\)/u);
-  assert.match(lounge, /decisionsNote=\{home\.degraded\.includes\("decisions"\)\s*\? HOME_STATE_COPY\.decisionsUnavailable\s*: conditionsMissing \? null : HOME_STATE_COPY\.noDecisions\}/u);
+  assert.match(lounge, /const homeToday = buildLoungeHomeToday\(\{\s*viewerName: data\.name,\s*home,/u);
+  assert.match(lounge, /decideStatus=\{\s*<Text style=\{\[invitationType\.sans, styles\.decideStatus\]\}>\{HOME_STATE_COPY\.decisionsUnavailable\}<\/Text>\s*\}/u);
   // 카드 자체는 지우지 않았다.
   assert.match(experience, /amoraActions\?: ReactNode;/u);
 });

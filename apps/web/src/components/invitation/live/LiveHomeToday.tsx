@@ -1,28 +1,17 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import {
-  buildHomeToday,
-  journeyNextItem,
-  journeyPreparedItem,
-  type HomeTodayItem,
-  type InvitationHomeResponse,
-  type JourneyRow,
-} from "@hanbang/shared/invitation";
+import { buildLoungeHomeToday, type InvitationHomeResponse, type JourneyRow } from "@hanbang/shared/invitation";
 
 import { useAuthStore } from "@/stores/authStore";
 
 import HomeToday from "../HomeToday";
-import { withLeadDecision, type InvitationLeadDecision } from "../InvitationParts";
+import type { InvitationLeadDecision } from "../InvitationParts";
 import { hasSpokenToday, rememberSpokeToday } from "./homeVoiceMemory";
 import { LiveNotice, LiveRetry } from "./LiveParts";
 import { liveRoute } from "./liveRoutes";
 import { DECISIONS_UNAVAILABLE } from "./liveStateCopy";
 import { useLiveIdentity } from "./useLiveIdentity";
-
-function present(item: HomeTodayItem | null): HomeTodayItem[] {
-  return item ? [item] : [];
-}
 
 /** 지금 계정의 이름. 계정을 바꾸는 사이 앞 사람의 이름을 부르지 않게 같은 사람의 프로필만 읽는다. */
 function useViewerName(): string | null {
@@ -34,7 +23,8 @@ function useViewerName(): string | null {
 /**
  * 실제 커플 라운지의 홈의 오늘(2026-12-03 구슬 시안 ③, 2026-12-04 "③ 시작"). 좁은 청첩장 홈과 넓은 화면의 오늘 칸이 쓴다.
  *
- * 라운지가 이미 읽는 자료만 쓴다. AI 를 부르지 않고, 서버에 새로 남기는 것도, 새 서버 경로도 없다.
+ * 라운지가 이미 읽는 자료만 쓴다. AI 를 부르지 않고, 서버에 새로 남기는 것도, 새 서버 경로도 없다. 칸을 만드는 것은 앱 홈과
+ * 같은 공유 함수 `buildLoungeHomeToday` 다.
  *   - 지금 정할 일: 홈(`/api/invitation/home`)의 두 분이 정할 것에 앞줄(조건 묻기)을 더한 것.
  *   - 아모라가 준비한 것: 준비 순서(`/api/invitation/journey`, 조건을 다 알려 준 뒤에만).
  *   - 답변을 기다리는 일: 아직 비어 있다. 홈 서버가 기다리는 문의를 주지 않고, 운영에도 문의가 없다(웨딩홀 자료 0곳,
@@ -70,14 +60,7 @@ function LiveHomeTodayFor({
 }: LiveHomeTodayProps & { owner: string | null }) {
   const viewerName = useViewerName();
   const unavailable = home.degraded.includes("decisions");
-  const model = buildHomeToday({
-    viewerName,
-    decisions: withLeadDecision(home.home.decisions, leadDecision),
-    decisionsUnavailable: unavailable,
-    prepared: present(journeyPreparedItem(journeyRows)),
-    waiting: [],
-    next: present(journeyNextItem(journeyRows)),
-  });
+  const model = buildLoungeHomeToday({ viewerName, home, journeyRows, lead: leadDecision?.decision ?? null });
   // 오늘 이 사람에게 아직 말하지 않았는가(여기서는 읽기만 한다). 말을 시작하면 그날을 적고 다시 말하지 않는다.
   const [allowed] = useState(() => owner !== null && !hasSpokenToday(owner));
   const [started, setStarted] = useState(false);

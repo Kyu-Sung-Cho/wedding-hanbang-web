@@ -268,11 +268,14 @@ test("the first chat shows only after onboarding, while conditions are missing, 
   // 건너뛴 기록은 사람마다 읽고, 읽는 동안에는 첫 대화도 홈도 그리지 않는다(첫 대화가 번쩍이지 않게).
   assert.match(lounge, /void hasSkippedFirstChat\(AsyncStorage, liveOwner\.ownerId\)\.then\(\(skipped\) => \{\s*if \(active\)\s*setFirstChatSkip\(skipped \? "skipped" : "not_skipped"\);/u);
   assert.match(lounge, /\}, \[liveOwner\]\);/u);
-  assert.match(lounge, /if \(loading \|\| !data \|\| invitation\.status !== "ready" \|\| firstChatSkip === "checking"\) \{\s*return <InvitationStateScreen busy\s*\/>;/u);
-  // 조건이 비어 있는 동안 홈의 "두 분이 정할 것" 맨 앞 한 줄(함께)이 첫 대화를 다시 연다.
-  assert.match(lounge, /leadDecision=\{conditionsMissing \? \{\s*id: "ask-conditions",\s*title: ASK_CONDITIONS_COPY\.title,\s*sub: ASK_CONDITIONS_COPY\.sub,\s*owner: \{ kind: "together" \},\s*onPress: openFirstChat,\s*\} : undefined\}/u);
-  // 그 줄이 있으면 "정할 것이 없어요"는 빼고, 못 읽었다는 말은 남긴다.
-  assert.match(lounge, /decisionsNote=\{home\.degraded\.includes\("decisions"\)\s*\? HOME_STATE_COPY\.decisionsUnavailable\s*: conditionsMissing \? null : HOME_STATE_COPY\.noDecisions\}/u);
+  // 홈 구슬이 오늘 말할지(기기에 사람마다 한국 날짜 하나)를 읽는 동안에도 홈을 그리지 않는다(구슬은 처음 그릴 때 정한다).
+  assert.match(lounge, /if \(loading \|\| !data \|\| invitation\.status !== "ready" \|\| firstChatSkip === "checking" \|\| homeVoice === null\) \{\s*return <InvitationStateScreen busy\s*\/>;/u);
+  // 조건이 비어 있는 동안 홈의 오늘 "지금 정할 일" 맨 앞 한 줄(함께, 웹과 같은 공유 줄)이 첫 대화를 다시 연다.
+  assert.match(lounge, /lead: conditionsMissing \? ASK_CONDITIONS_DECISION : null,/u);
+  assert.match(lounge, /lead=\{\{ id: ASK_CONDITIONS_DECISION\.id, onPress: openFirstChat \}\}/u);
+  // 그 줄이 있으면 "정할 것이 없어요"는 나오지 않고(공유 계약), 못 읽었다는 말은 그 칸에 남긴다.
+  assert.match(lounge, /decideStatus=\{\s*<Text style=\{\[invitationType\.sans, styles\.decideStatus\]\}>\{HOME_STATE_COPY\.decisionsUnavailable\}<\/Text>\s*\}/u);
+  // 예시 커플 홈(오늘 자리를 넘기지 않음)은 11-17 시안 그대로 "두 분이 정할 것" 목록을 그린다.
   const home = code("src/components/invitation/InvitationHome.tsx");
   assert.match(home, /\.\.\.\(leadDecision \? \[\{ item: leadDecision, onPress: leadDecision\.onPress \}\] : \[\]\),\s*\.\.\.model\.decisions\.map/u);
   assert.match(home, /const showDecisionsNote = model\.decisions\.length === 0 && Boolean\(decisionsNote\);/u);
@@ -395,8 +398,8 @@ test("the home keeps the product and safety slots, quietly, and opens 내 정보
   // 알림 자리는 청첩장 카드 아래, 아모라 소식 위다.
   const home = code("src/components/invitation/InvitationHome.tsx");
   assert.ok(home.indexOf("{notices}") > home.indexOf("styles.hero") && home.indexOf("{notices}") < home.indexOf("<UpdateSection"));
-  // 할 일을 못 읽었으면 빈 목록 대신 그렇다고 말한다(조건을 묻는 맨 앞 줄이 있어도).
-  assert.match(lounge, /decisionsNote=\{home\.degraded\.includes\("decisions"\)\s*\? HOME_STATE_COPY\.decisionsUnavailable\s*:/u);
+  // 할 일을 못 읽었으면 빈 목록 대신 그렇다고 말한다(조건을 묻는 맨 앞 줄이 있어도). 2026-12-04 부터 홈의 오늘 칸에서.
+  assert.match(lounge, /decideStatus=\{\s*<Text style=\{\[invitationType\.sans, styles\.decideStatus\]\}>\{HOME_STATE_COPY\.decisionsUnavailable\}<\/Text>/u);
   // "무엇을 했나요?" 줄마다 누가 했는지 붙인다(담당자의 일이 아모라의 일로 읽히지 않게). 글이 어긋난 줄은 비운다.
   assert.match(lounge, /updateSteps\[index\]\?\.text === step \? ACTIVITY_COPY\.actorLabel\[updateSteps\[index\]\.actor\] : null/u);
   assert.match(lounge, /stepActors=\{stepActors\}/u);

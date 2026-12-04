@@ -2,18 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { amoraOrb } from "@hanbang/design-tokens";
-import { countSentenceStarts } from "@hanbang/shared/invitation";
+import { HOME_TODAY_VOICE_TIMING, homeTodaySpeechSteps } from "@hanbang/shared/invitation";
 
 import AmoraOrb, { type AmoraOrbVoice } from "@/components/ui/AmoraOrb";
 import { buzzSpeech } from "@/lib/amora/speechVibration";
-
-/** 들어오고 나서 말을 시작하기까지(시안 그대로). 움직임 줄이기면 짧게 기다린다. */
-const START_DELAY_MS = 900;
-const REDUCED_START_DELAY_MS = 150;
-/** 한 줄을 다 말하고 다음 줄을 시작하기까지. */
-const LINE_GAP_MS = 360;
-/** 한 줄 안에서 다음 문장으로 넘어가기 전에 쉬는 시간(랜딩 첫 만남과 같다). */
-const SENTENCE_PAUSE_MS = 300;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -93,7 +85,8 @@ export default function HomeTodayVoice({
 
     async function run() {
       const reduce = prefersReducedMotion();
-      await wait(reduce ? REDUCED_START_DELAY_MS : START_DELAY_MS);
+      const timing = HOME_TODAY_VOICE_TIMING;
+      await wait(reduce ? timing.reducedStartDelayMs : timing.startDelayMs);
       if (cancelled) return;
       if (rootRef.current?.closest("[hidden]")) {
         // 보이지 않는 칸이다. 말하지 않고 글만 둔다(이 날은 아직 말하지 않은 것으로 남는다).
@@ -107,36 +100,21 @@ export default function HomeTodayVoice({
         buzzSpeech();
         return;
       }
-      for (let index = 0; index < said.length; index += 1) {
-        const chars = Array.from(said[index]);
-        setMood("speaking");
-        sentence();
-        let count = 0;
-        let step = 0;
-        while (count < chars.length) {
-          if (cancelled) return;
-          const size = chars[count] === " " || Math.random() < 0.35 ? 2 : 1;
-          const next = Math.min(chars.length, count + size);
-          const before = chars.slice(0, count).join("");
-          if (count > 0 && countSentenceStarts(chars.slice(0, next).join("")) > countSentenceStarts(before)) {
-            // 한 줄 안에서 다음 문장이 시작된다. 잠깐 쉬고 새 문장의 물결과 진동.
-            await wait(SENTENCE_PAUSE_MS);
-            if (cancelled) return;
-            sentence();
-          }
-          const piece = chars.slice(count, next).join("");
-          count = next;
-          step += 1;
-          reveal(index, count);
-          if (piece.includes(",")) {
-            await wait(150);
-          } else {
-            if (step % 2 === 0) voiceRef.current?.pulse(chat.pulseStrength);
-            await wait(32 + Math.random() * 28);
-          }
-        }
+      // 말하는 순서는 앱 홈과 같은 공유 계약이 정한다(한두 글자씩, 두 번에 한 번 숨, 쉼표·문장·줄 사이 쉼).
+      for (const step of homeTodaySpeechSteps(said)) {
         if (cancelled) return;
-        if (index < said.length - 1) await wait(LINE_GAP_MS);
+        if (step.kind === "line") {
+          setMood("speaking");
+          sentence();
+        } else if (step.kind === "sentence") {
+          sentence();
+        } else if (step.kind === "reveal") {
+          reveal(step.line, step.count);
+        } else if (step.kind === "pulse") {
+          voiceRef.current?.pulse(chat.pulseStrength);
+        } else {
+          await wait(step.ms);
+        }
       }
       if (!cancelled) setMood("calm");
     }

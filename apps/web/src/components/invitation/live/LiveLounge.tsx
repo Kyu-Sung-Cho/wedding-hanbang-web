@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ACTIVITY_COPY,
-  ASK_CONDITIONS_COPY,
+  ASK_CONDITIONS_DECISION,
   EXAMPLE_HOME,
   FIRST_CHAT_COPY,
   FIRST_CHAT_INPUT_COPY,
@@ -55,16 +55,10 @@ const REGION_CHOICES: readonly string[] = INVITATION_REGIONS;
 
 /**
  * 조건(희망 달·지역·하객 수)이 비어 있는 동안 "두 분이 정할 것" 맨 앞에 두는 한 줄(함께). 누르면 첫 대화가 다시
- * 열린다(첫 대화를 "나중에 할게요"로 건너뛰었어도). 앱 홈의 같은 줄과 같다.
+ * 열린다(첫 대화를 "나중에 할게요"로 건너뛰었어도). 줄은 앱 홈과 같은 공유 계약(`ASK_CONDITIONS_DECISION`)이다.
  */
 export const ASK_CONDITIONS_LEAD: InvitationLeadDecision = {
-  decision: {
-    id: "ask-conditions",
-    title: ASK_CONDITIONS_COPY.title,
-    sub: ASK_CONDITIONS_COPY.sub,
-    owner: { kind: "together" },
-    target: "home",
-  },
+  decision: ASK_CONDITIONS_DECISION,
   href: liveConditionsHref(),
 };
 

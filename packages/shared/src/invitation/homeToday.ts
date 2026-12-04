@@ -1,13 +1,15 @@
+import type { InvitationHomeResponse } from "./api";
 import { HOME_COPY } from "./copy";
-import { HOME_STATE_COPY } from "./copyStates";
+import { ASK_CONDITIONS_COPY, HOME_STATE_COPY } from "./copyStates";
 import type { JourneyStageKey } from "./journey";
+import { countSentenceStarts } from "./orbVoice";
 import type { DecisionItem, InvitationRouteKey, JourneyRow } from "./types";
 
 /**
  * 청첩장 홈의 오늘(2026-12-03 구슬 시안 ③, 파운더 "시안대로 시작", 2026-12-04 "③ 시작").
  *
  * 들어오면 구슬이 하루에 한 번 오늘 할 일을 말하고, 그 아래를 사업계획서 첫 화면의 네 칸(지금 정할 일, 아모라가
- * 준비한 것, 답변을 기다리는 일, 다음 안내)으로 나눈다. 웹 라운지가 먼저 쓰고 앱 홈도 같은 규칙을 쓴다(앱은 다음 PR).
+ * 준비한 것, 답변을 기다리는 일, 다음 안내)으로 나눈다. 웹 라운지와 앱 홈이 같은 규칙을 쓴다(앱은 2026-12-04 "앱 시작").
  *
  * 칸에는 운영에서 오늘 실제로 있는 것만 넣는다(2026-11-18 파운더 결정 "오늘 되는 것만 약속"을 홈에도 쓴다). 넣을 것이
  * 없는 칸은 `HOME_TODAY_EMPTY_MODE` 대로 숨기거나("hide") 아무것도 약속하지 않는 한 줄만 둔다("line"). 구슬의 말은
@@ -173,4 +175,119 @@ export function buildHomeToday(input: {
     lines: speechLines(input.viewerName, input.decisions, input.decisionsUnavailable),
     sections,
   };
+}
+
+/**
+ * 조건(희망 시기·지역·하객 수)이 비어 있는 동안 정할 것 맨 앞에 두는 한 줄(함께). 누르면 첫 대화가 다시 열린다. 웹 라운지와
+ * 앱 홈이 같은 줄을 쓴다.
+ */
+export const ASK_CONDITIONS_DECISION: DecisionItem = {
+  id: "ask-conditions",
+  title: ASK_CONDITIONS_COPY.title,
+  sub: ASK_CONDITIONS_COPY.sub,
+  owner: { kind: "together" },
+  target: "home",
+};
+
+/**
+ * 실제 커플 라운지의 홈의 오늘. 웹 라운지(`LiveHomeToday`)와 앱 홈이 이 함수 하나로 만든다. 라운지가 이미 읽는 자료만 쓴다.
+ *
+ *   - 지금 정할 일: 홈(`GET /api/invitation/home`)의 정할 것 앞에 앞줄(조건이 빈 동안의 조건 묻기)을 더한 것. 홈이 정할 것을
+ *     읽지 못했으면(`degraded`) 구슬은 말하지 않고 칸에 다시 불러오기를 둔다.
+ *   - 아모라가 준비한 것·다음 안내: 준비 순서(`GET /api/invitation/journey`)의 줄. 준비 순서를 아직 못 읽었으면 두 칸 다 없다.
+ *   - 답변을 기다리는 일: 아직 비어 있다. 홈 서버가 기다리는 문의를 주지 않고 운영에도 문의가 없다(1단계 비서 #538 뒤에 채운다).
+ */
+export function buildLoungeHomeToday(input: {
+  viewerName: string | null;
+  home: Pick<InvitationHomeResponse, "home" | "degraded">;
+  journeyRows: readonly JourneyRow[];
+  /** 앞줄(`ASK_CONDITIONS_DECISION`). 조건이 빈 동안에만 넘긴다. */
+  lead: DecisionItem | null;
+  emptyMode?: HomeTodayEmptyMode;
+}): HomeTodayModel {
+  const prepared = journeyPreparedItem(input.journeyRows);
+  const next = journeyNextItem(input.journeyRows);
+  return buildHomeToday({
+    viewerName: input.viewerName,
+    decisions: input.lead ? [input.lead, ...input.home.home.decisions] : input.home.home.decisions,
+    decisionsUnavailable: input.home.degraded.includes("decisions"),
+    prepared: prepared ? [prepared] : [],
+    waiting: [],
+    next: next ? [next] : [],
+    emptyMode: input.emptyMode,
+  });
+}
+
+/**
+ * 홈 구슬이 말하는 빠르기(시안 ③ 그대로). 웹과 앱이 `homeTodaySpeechSteps` 로 같은 값을 쓴다.
+ */
+export const HOME_TODAY_VOICE_TIMING = {
+  /** 들어오고 나서 말을 시작하기까지. */
+  startDelayMs: 900,
+  /** 움직임 줄이기 설정이면 짧게 기다린다(글은 한 번에 보인다). */
+  reducedStartDelayMs: 150,
+  /** 한 줄을 다 말하고 다음 줄을 시작하기까지. */
+  lineGapMs: 360,
+  /** 한 줄 안에서 다음 문장으로 넘어가기 전에 쉬는 시간(랜딩 첫 만남과 같다). */
+  sentencePauseMs: 300,
+  /** 쉼표를 말한 뒤 쉬는 시간. */
+  commaPauseMs: 150,
+  /** 글자 사이의 기다림: 가장 짧은 값과 거기에 더하는 흔들림. */
+  charMinMs: 32,
+  charJitterMs: 28,
+  /** 한 번에 두 글자가 나올 확률. 빈칸에서 시작하면 늘 두 글자다. */
+  doubleCharChance: 0.35,
+} as const;
+
+/**
+ * 홈 구슬이 말하는 한 걸음. 화면은 순서대로 따라 하기만 한다.
+ *
+ *   - `line`: 줄을 시작한다. 구슬이 말하는 기분이 되고 물결이 한 번 난다(웹은 진동도 한 번).
+ *   - `sentence`: 줄 안에서 다음 문장을 시작한다. 물결이 한 번 난다(웹은 진동도 한 번).
+ *   - `reveal`: 그 줄에서 보이는 글자 수.
+ *   - `pulse`: 숨(몸이 살짝 커졌다 돌아온다).
+ *   - `wait`: 기다린다.
+ */
+export type HomeTodaySpeechStep =
+  | { kind: "line"; line: number }
+  | { kind: "sentence" }
+  | { kind: "reveal"; line: number; count: number }
+  | { kind: "pulse" }
+  | { kind: "wait"; ms: number };
+
+/**
+ * 구슬이 줄을 한 글자씩 말하는 순서(들어온 뒤의 첫 기다림은 빼고). 한 번에 한두 글자가 나오고, 두 번에 한 번 숨을 쉬며,
+ * 쉼표 뒤에는 조금 더 쉰다. 문장을 나누는 규칙은 대화 구슬과 같은 `countSentenceStarts` 다.
+ *
+ * @param random 0 이상 1 미만의 수. 시험은 고정값을 넣는다.
+ */
+export function homeTodaySpeechSteps(lines: readonly string[], random: () => number = Math.random): HomeTodaySpeechStep[] {
+  const timing = HOME_TODAY_VOICE_TIMING;
+  const steps: HomeTodaySpeechStep[] = [];
+  lines.forEach((text, line) => {
+    const chars = Array.from(text);
+    steps.push({ kind: "line", line });
+    let count = 0;
+    let step = 0;
+    while (count < chars.length) {
+      const size = chars[count] === " " || random() < timing.doubleCharChance ? 2 : 1;
+      const next = Math.min(chars.length, count + size);
+      const before = chars.slice(0, count).join("");
+      if (count > 0 && countSentenceStarts(chars.slice(0, next).join("")) > countSentenceStarts(before)) {
+        steps.push({ kind: "wait", ms: timing.sentencePauseMs }, { kind: "sentence" });
+      }
+      const piece = chars.slice(count, next).join("");
+      count = next;
+      step += 1;
+      steps.push({ kind: "reveal", line, count });
+      if (piece.includes(",")) {
+        steps.push({ kind: "wait", ms: timing.commaPauseMs });
+      } else {
+        if (step % 2 === 0) steps.push({ kind: "pulse" });
+        steps.push({ kind: "wait", ms: timing.charMinMs + random() * timing.charJitterMs });
+      }
+    }
+    if (line < lines.length - 1) steps.push({ kind: "wait", ms: timing.lineGapMs });
+  });
+  return steps;
 }

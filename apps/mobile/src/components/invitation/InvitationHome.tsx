@@ -56,6 +56,11 @@ type Props = {
    * (2026-11-20 파운더 결정 4). 웹 청첩장 홈의 맨 아래 줄과 같은 자리다. 없으면 그리지 않는다(예시).
    */
   footer?: ReactNode;
+  /**
+   * 실제 커플: 홈의 오늘(구슬 시안 ③, `HomeToday`). 알림 자리 바로 아래, 아모라 소식 위에 둔다. 넘기면 "두 분이 정할 것"
+   * 목록(과 `decisionsNote`) 대신 이것이 그 자리를 맡는다. 예시 커플은 넘기지 않아 11-17 시안 그대로다.
+   */
+  today?: ReactNode;
 };
 
 /**
@@ -75,6 +80,7 @@ export default function InvitationHome({
   stepActors,
   leadDecision,
   footer,
+  today,
 }: Props) {
   const insets = useSafeAreaInsets();
   const rows: { item: Pick<DecisionItem, "id" | "title" | "sub" | "owner">; onPress?: () => void }[] = [
@@ -141,8 +147,9 @@ export default function InvitationHome({
 
       <View style={styles.content}>
         {notices}
+        {today}
         {model.update ? <UpdateSection update={model.update} onNavigate={onNavigate} stepActors={stepActors} /> : null}
-        {rows.length > 0 || showDecisionsNote ? (
+        {today === undefined && (rows.length > 0 || showDecisionsNote) ? (
           <View>
             <Text accessibilityRole="header" style={[typo.serifBold, styles.decisionsHeading]}>
               {HOME_COPY.decisionsHeading}
@@ -223,6 +230,18 @@ function UpdateSection({
   );
 }
 
+/** 할 일 줄 끝의 꼬리표("함께" 또는 맡은 사람 이름). 홈의 오늘(`HomeToday`)의 지금 정할 일도 같은 꼬리표를 쓴다. */
+export function OwnerTag({ owner }: { owner: DecisionOwner }) {
+  const together = owner.kind === "together";
+  return (
+    <View style={[styles.owner, { backgroundColor: together ? palette.blush : palette.stone }]}>
+      <Text style={[typo.sans, styles.ownerText]}>
+        {owner.kind === "together" ? HOME_COPY.together : owner.name}
+      </Text>
+    </View>
+  );
+}
+
 function DecisionRow({
   item,
   last,
@@ -233,18 +252,13 @@ function DecisionRow({
   /** 누르면 할 일. 없으면 누를 수 없는 줄이다(모델의 `target` 이 null 인 줄). */
   onPress?: () => void;
 }) {
-  const together = item.owner.kind === "together";
   const content = (pressed: boolean) => (
     <>
       <View style={styles.decisionText}>
         <Text style={[typo.sansMedium, styles.decisionTitle, pressed && { color: palette.muted }]}>{item.title}</Text>
         {item.sub ? <Text style={[typo.sans, styles.decisionSub]}>{item.sub}</Text> : null}
       </View>
-      <View style={[styles.owner, { backgroundColor: together ? palette.blush : palette.stone }]}>
-        <Text style={[typo.sans, styles.ownerText]}>
-          {item.owner.kind === "together" ? HOME_COPY.together : item.owner.name}
-        </Text>
-      </View>
+      <OwnerTag owner={item.owner} />
     </>
   );
   const rowStyle = [styles.decision, !last && styles.decisionDivider];
