@@ -248,12 +248,14 @@ export default function InvitationFirstMeeting({
 
       {/* 카드는 읽기 묶음으로 만들지 않는다(accessible·이름을 달면 안의 칩과 단추를 화면 읽기로 누를 수 없게 된다). */}
       <View style={[styles.card, { paddingBottom: cardPaddingBottom }, cardMaxHeight !== undefined && { maxHeight: cardMaxHeight }]}>
+        {/* 새 줄이 생기거나(글 높이), 칩·마지막 단추가 나타나 대화 칸이 줄면(칸 높이) 맨 아래를 보인다(웹 첫 만남과 같다). */}
         <ScrollView
           ref={threadRef}
           style={styles.thread}
           contentContainerStyle={styles.threadContent}
           showsVerticalScrollIndicator={false}
           onContentSizeChange={() => threadRef.current?.scrollToEnd({ animated: false })}
+          onLayout={() => threadRef.current?.scrollToEnd({ animated: false })}
         >
           {lines.map((line) =>
             line.who === "amora" ? (

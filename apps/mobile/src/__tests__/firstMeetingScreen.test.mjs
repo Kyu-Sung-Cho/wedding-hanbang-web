@@ -258,6 +258,13 @@ test("the card opens with both greeting lines read in full while no letter is vi
   assert.ok(card, "카드를 못 찾았다");
   assert.equal(card.props.accessible, undefined);
   assert.equal(card.props.accessibilityLabel, undefined);
+  // 대화 칸은 새 줄이 생길 때도, 칩·마지막 단추가 나타나 칸이 줄 때도 맨 아래를 보인다(마지막 줄이 단추 위에서 잘리지 않게).
+  const [thread] = find(view.nodes, (node) => node.type === "ScrollView");
+  const scrolled = [];
+  thread.props.ref.current = { scrollToEnd: (options) => scrolled.push(options) };
+  thread.props.onContentSizeChange(320, 400);
+  thread.props.onLayout({ nativeEvent: { layout: { height: 200 } } });
+  assert.deepEqual(scrolled, [{ animated: false }, { animated: false }]);
   harness.runtime.unmount();
 });
 
