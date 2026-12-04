@@ -6,7 +6,6 @@ import {
   COMPARE_STATE_COPY,
   EXAMPLE_WEB_SPACE,
   FIRST_CHAT_COPY,
-  HOME_STATE_COPY,
   JOURNEY_STATE_COPY,
   type InvitationFacts,
   type JourneyRow,
@@ -20,9 +19,10 @@ import type { InvitationLeadDecision } from "../InvitationParts";
 import InvitationWebSpace from "../InvitationWebSpace";
 import { isJourneyResponse } from "./invitationGuards";
 import LiveChatOrb from "./LiveChatOrb";
+import LiveHomeToday from "./LiveHomeToday";
 import { DemoExampleNote, LiveAmoraChat, LiveFooter, LiveNotice, LiveRetry } from "./LiveParts";
 import { liveConditionsHref, livePhotoSrc, liveRoute } from "./liveRoutes";
-import { DECISIONS_UNAVAILABLE, HALLS_LOAD_FAILED, HOME_LOAD_FAILED, loadFailedMessage } from "./liveStateCopy";
+import { HALLS_LOAD_FAILED, HOME_LOAD_FAILED, loadFailedMessage } from "./liveStateCopy";
 import { useInvitationHalls } from "./useInvitationHalls";
 import { useInvitationActivity, useInvitationHome } from "./useInvitationHome";
 import { useInvitationQuery } from "./useInvitationQuery";
@@ -98,18 +98,25 @@ export default function LiveWebSpace({
     };
   }, [activity.data, halls.data, home.data, identity.isDemo, journey.data]);
 
+  // 오늘 칸의 홈의 오늘(구슬 시안 ③). 좁은 홈과 같은 부품이다. 정할 것만 읽지 못했으면 지금 정할 일 칸이, 정할 것이 정말
+  // 없으면 구슬이 그렇다고 말한다. 홈 전체를 읽지 못했으면 홈 문구와 다시 불러오기, 읽는 중이면 빈 자리다.
+  const today = identity.isDemo ? undefined : home.data ? (
+    <LiveHomeToday
+      variant="web"
+      home={home.data}
+      journeyRows={journey.data?.journey.rows ?? []}
+      leadDecision={leadDecision}
+      onRetry={home.reload}
+    />
+  ) : home.failure ? (
+    <EmptyLine onRetry={home.reload}>{HOME_LOAD_FAILED}</EmptyLine>
+  ) : (
+    <div aria-busy="true" />
+  );
+
   const emptyStates = identity.isDemo
     ? undefined
     : {
-      // 홈 전체를 읽지 못했으면 홈 문구, 정할 것만 읽지 못했으면 그 문구. 조건 묻기 줄이 있으면 "정할 것이 없어요"는
-      // 그 줄과 어긋나 빼 둔다(앱과 같다).
-      decisions: home.failure ? (
-        <EmptyLine onRetry={home.reload}>{HOME_LOAD_FAILED}</EmptyLine>
-      ) : home.data?.degraded.includes("decisions") ? (
-        <EmptyLine onRetry={home.reload}>{DECISIONS_UNAVAILABLE}</EmptyLine>
-      ) : home.data && !leadDecision ? (
-        <EmptyLine>{HOME_STATE_COPY.noDecisions}</EmptyLine>
-      ) : null,
       // "오늘 한 일" 불러오기 실패에는 따로 정한 상태 문구가 없다. 이 칸은 청첩장 홈의 한 칸이라 홈 문구를 쓴다.
       activity: activity.failure ? (
         <EmptyLine onRetry={activity.reload}>{loadFailedMessage(activity.failure, HOME_LOAD_FAILED)}</EmptyLine>
@@ -148,6 +155,7 @@ export default function LiveWebSpace({
         emptyStates={emptyStates}
         notices={identity.isDemo ? undefined : notices}
         leadDecision={identity.isDemo ? undefined : leadDecision}
+        today={today}
         footer={<LiveFooter />}
       >
         <div className="flex min-h-0 flex-1 flex-col" data-tutorial-target={chatTutorialTarget}>

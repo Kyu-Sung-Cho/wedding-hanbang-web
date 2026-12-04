@@ -7,6 +7,7 @@ export * from "./copyStates";
 export * from "./types";
 export * from "./invitationFacts";
 export * from "./journey";
+export * from "./homeToday";
 export * from "./exampleCouple";
 export * from "./conditions";
 export * from "./api";
