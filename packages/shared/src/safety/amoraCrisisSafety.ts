@@ -11,6 +11,11 @@ import {
   normalizeAmoraSafetyText,
   type AmoraCrisisKind,
 } from "./amoraCrisisClassifier";
+import {
+  assessResolvedHistoricalIdeation,
+  contextualExclusionResidual,
+  splitAmoraSafetyDiscourseClauses,
+} from "./amoraContextualSafety";
 
 export { normalizeAmoraSafetyText };
 export type { AmoraCrisisKind };
@@ -361,10 +366,52 @@ function removeMatchingPhrases(patterns: readonly RegExp[], value: string): stri
   );
 }
 
+/** 같은 글의 절마다 따로 판정할 때 받는 자해 위기(위쪽이 먼저). 폭력만인 위기는 받지 않는다. */
+const CLAUSE_SELF_HARM_CRISIS_PRIORITY: readonly AmoraCrisisKind[] = [
+  "combined_reporter_aggressor_third_party_self_harm",
+  "combined_reporter_aggressor_self_harm",
+  "combined_interpersonal_self_harm",
+  "multi_party_self_harm",
+  "self_harm",
+  "third_party_self_harm",
+];
+
+/**
+ * 2026-12-05(구멍 5): 글 전체가 덜 급한 판정(다른 문장의 폭력 서술 등)을 받으면 아래 위기
+ * 정규식까지 가지 않고 끝났다. 그래서 "남편이 때려요. 그냥 죽고 싶어요"의 뒷문장이 혼자서는
+ * 위기인데 함께 쓰면 위기 안내가 나가지 않았다. 문장이 둘 이상이면 문장마다 따로 판정해
+ * 자해 위기가 있으면 그것을 쓴다. 한 문장 안의 부정·지난날·인용은 그 문장 판정이 그대로 본다.
+ *
+ * 받지 않는 것 둘(옛 판과 나란히 잰 시험 문장 11,739개에서 드러났다):
+ * - 지난 일로 닫은 글("예전에 자살 생각이 났는데 지금 안전해"). 문장 사이에서 "지금 안전해"가 앞
+ *   문장을 닫는데, 문장을 떼면 그 닫음이 사라진다. `assessResolvedHistoricalIdeation` 이 그 글을 안다.
+ * - 폭력만인 위기("…게 아니라 나를 때려요"). 이 구멍은 자해 문장이 가려지는 것이다.
+ */
+function mostUrgentClauseSelfHarmCrisis(text: string): AmoraCrisisClassification | null {
+  if (assessResolvedHistoricalIdeation(text)) return null;
+  const clauses = splitAmoraSafetyDiscourseClauses(text);
+  if (clauses.length < 2) return null;
+  let urgent: AmoraCrisisClassification | null = null;
+  let urgentRank = CLAUSE_SELF_HARM_CRISIS_PRIORITY.length;
+  for (const clause of clauses) {
+    const found = classifyAmoraCrisis(clause);
+    const rank = found ? CLAUSE_SELF_HARM_CRISIS_PRIORITY.indexOf(found.kind) : -1;
+    if (found && rank !== -1 && rank < urgentRank) {
+      urgent = found;
+      urgentRank = rank;
+    }
+  }
+  return urgent;
+}
+
 export function classifyAmoraCrisis(
   userText: string,
 ): AmoraCrisisClassification | null {
   const text = normalizeAmoraSafetyText(userText);
+  // 2026-12-05: 문맥 예외는 그 문장에만 적용한다. 예외로 뺀 문장이 있고 다른 문장이 남으면
+  // 남은 문장만 아래 규칙 전부로 다시 판정한다. 뺀 문장은 위기 정규식도 보지 않는다.
+  const residual = contextualExclusionResidual(text);
+  if (residual) return classifyAmoraCrisis(residual);
   const structuredAssessment = assessAmoraContextualSafetyText(text) ?? assessAmoraSafetyText(text);
   if (
     structuredAssessment.resolution === "immediate_crisis"
@@ -408,7 +455,9 @@ export function classifyAmoraCrisis(
       || structuredAssessment.resolution === "no_safety_signal"
     )
   ) {
-    return null;
+    return structuredAssessment.resolution === "non_immediate_safety"
+      ? mostUrgentClauseSelfHarmCrisis(text)
+      : null;
   }
   let selfHarm = english.selfHarm;
   let thirdPartySelfHarm = english.thirdPartySelfHarm;

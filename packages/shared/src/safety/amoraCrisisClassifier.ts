@@ -1,5 +1,6 @@
 import {
   assessBoundSafetyContext, assessContextualAmoraSafety, assessResolvedHistoricalIdeation,
+  closedPartnerViolenceAssessment, contextualExclusionResidual,
   isBotDirectedIdeationQuestion, isQuotedSafetyReferenceOnly, scopedSafetyDisclosureCandidates,
 } from "./amoraContextualSafety";
 // Browser, native, and server must classify the same canonical disclosure.
@@ -1982,11 +1983,25 @@ export function assessAmoraSafetyText(value: string): AmoraSafetyAssessment {
 /** Resolve contextual scope without changing the existing closed-rule assessment. */
 export function assessAmoraContextualSafetyText(value: string): AmoraSafetyAssessment | null {
   const normalized = normalizeAmoraSafetyText(value);
-  if (isBotDirectedIdeationQuestion(normalized) || isQuotedSafetyReferenceOnly(normalized)) {
-    return { resolution: "no_safety_signal", kind: null, responseDirection: null, events: [], contextBoundaryResolved: true };
+  const wholeTextExcluded = isBotDirectedIdeationQuestion(normalized) || isQuotedSafetyReferenceOnly(normalized);
+  const boundContext = wholeTextExcluded ? null : assessBoundSafetyContext(normalized);
+  if (wholeTextExcluded || boundContext?.resolution === "no_safety_signal") {
+    // 2026-12-05: 예외는 그 문장에만 적용한다. 예외로 뺀 문장 밖에 남은 문장이 기존 규칙으로 안전
+    // 신호를 내면 그 판정을 쓴다. 신호가 없으면 지금처럼 "안전 신호 없음"이다(예외만 있는 글은 보통 말).
+    // 글 전체를 한 번에 보는 인용·아모라 질문 판정도 같다. `"죽고 싶다"라는 문장 분석해줘. 남편이 저를
+    // 밀쳐서 멍들었어요` 는 뒷문장에 이 파일의 위험 낱말이 없어 글 전체가 인용으로 읽혔다.
+    const residual = contextualExclusionResidual(normalized);
+    if (residual) {
+      const residualAssessment = assessAmoraContextualSafetyText(residual) ?? assessAmoraSafetyText(residual);
+      if (residualAssessment.resolution === "immediate_crisis"
+        || residualAssessment.resolution === "non_immediate_safety") return residualAssessment;
+      const closedViolence = closedPartnerViolenceAssessment(residual);
+      if (closedViolence) return closedViolence;
+    }
+    return boundContext ?? {
+      resolution: "no_safety_signal", kind: null, responseDirection: null, events: [], contextBoundaryResolved: true,
+    };
   }
-  const boundContext = assessBoundSafetyContext(normalized);
-  if (boundContext?.resolution === "no_safety_signal") return boundContext;
   const base = assessAmoraSafetyText(value);
   // Preserve compound danger and actor assignments already established.
   if (base.resolution === "immediate_crisis" && !boundContext?.contextBoundaryResolved) return null;

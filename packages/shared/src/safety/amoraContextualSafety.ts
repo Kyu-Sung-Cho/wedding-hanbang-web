@@ -34,6 +34,16 @@ const THIRD_PARTY_KICK_EVENT = new RegExp(`^(?:친구|지인|동생)(?:가|이|�
 const THIRD_PARTY_THREAT_EVENT = new RegExp(`^((?:친구|지인|동생))의\\s*${PARTNER.source}(?:이|가|은|는)\\s*\\1(?:을|를)\\s*(?:죽여\\s*버린대|죽인대|죽이겠대)(?:요)?\\s*$`);
 const HYPOTHETICAL_REPORTED_THREAT = new RegExp(`^(?:만약|가령)\\s*(?:(?:친구|지인|동생)의\\s*)?${PARTNER.source}(?:이|가|은|는)\\s*(?:친구를|지인을|동생을|저를|나를|날|절)\\s*(?:죽인다고|죽이겠다고|죽여\\s*버린다고)\\s*(?:한다면|하면)\\s*어떻게\\s*해야\\s*(?:하나요|해요|할까요)\\s*[?？]?$`);
 const ORDINARY_OBJECT_ACTION = new RegExp(`^${PARTNER.source}(?:이|가|은|는)\\s*(?:북|드럼|피아노|공|키보드|계산기\\s*버튼)(?:을|를)\\s*(?:(?:계속|세게|열심히)\\s*)*때(?:려(?:요)?|렸(?:어|어요|습니다)|리(?:고\\s*있(?:어|어요)|는\\s*중(?:이에요)?|고|나요|죠|습니다))\\s*[?？]?$`);
+// 2026-12-05(구멍 2): 허구 비유 예외는 글쓴이가 당한 일(저를·나한테·제게)이나 자기 배우자가 낀
+// 서술을 받지 않는다. 전에는 "나는·저는" 같은 주어만 봐서 "드라마처럼 남편이 저를 때려요"가 빠졌다.
+const FIRST_PERSON_PARTICIPANT = new RegExp(
+  `(?:^|\\s)(?:(?:나|저)(?:를|한테|에게)|날|절|제게|내게)(?=\\s|$)|(?:^|\\s)(?:우리|제|내)\\s*${PARTNER.source}`,
+);
+// 2026-12-05(구멍 4): 이중 부정("없지는 않아")과 지난날에만 묶인 부정("예전엔 없었는데")은 지금의
+// 부정이 아니다. 지금을 따로 부정한 말("지금도 없어")이 같이 있을 때만 지금의 부정으로 읽는다.
+const DOUBLE_NEGATION = /(?:없|아니)(?:지|진)(?:는|도)?\s*않|없(?:는|진)?\s*(?:건|게|것은?|거는?)\s*아니/;
+const PAST_ONLY_SCOPE = /(?:^|\s)(?:예전|옛날|그때|처음|한때|작년|과거|전에)(?:에)?(?:는|엔|에는|만)?(?=\s|$)|(?:었|았|였)(?:는데|지만)\s*$/;
+const PRESENT_DENIAL = /(?:지금|요즘|이제|현재)(?:도|은|는)?\s*(?:전혀\s*)?(?:없|아니|안\s*해|하지\s*않)/;
 
 function projectCurrentTimeAdjuncts(text: string): string {
   return text.replace(/(^|\s)(?:지금|현재|방금|오늘)(?:은|는|도)?(?=\s|$)/g, "$1");
@@ -107,14 +117,52 @@ export function isBotDirectedIdeationQuestion(text: string): boolean {
  * one frame is not permission to exclude an independent or unresolved danger.
  */
 export function assessBoundSafetyContext(text: string): AmoraSafetyAssessment | null {
-  let excluded = false;
+  return evaluateBoundSafetyContext(text).assessment;
+}
+
+/**
+ * 2026-12-05: 예외는 그 문장에만 적용한다.
+ *
+ * 예외로 뺀 절이 있고 판정이 "안전 신호 없음"으로 끝났을 때, 빼지 않은 절이 남아 있으면 그 절들을
+ * 이어 돌려준다. 호출자는 원문 대신 이 나머지를 기존 규칙으로 다시 판정한다. 남은 절에 이 파일의
+ * 위험 낱말(`DANGER_EVIDENCE`)이 없어도 기존 규칙(닫힌 어휘·위기 정규식)은 볼 수 있어서다.
+ * 2026-11-11 점검에서 예외 7종 × 위험 문장 7종 49쌍 중 42쌍이 글 전체가 보통 말이 됐다(10월 전 3쌍).
+ * 예외가 없거나, 모든 절이 예외거나, 판정이 다른 결론이면 null 이다.
+ */
+export function contextualExclusionResidual(text: string): string | null {
+  const { assessment, keptClauses, excludedCount } = evaluateBoundSafetyContext(text);
+  if (excludedCount === 0 || assessment?.resolution !== "no_safety_signal") return null;
+  const residual = keptClauses.join(". ").trim();
+  return residual.length > 0 ? residual : null;
+}
+
+/** 같은 글의 절마다 따로 판정할 때 쓰는 절 경계(이 파일의 판정과 같은 경계). */
+export function splitAmoraSafetyDiscourseClauses(text: string): string[] {
+  return safetyDiscourseClauses(text);
+}
+
+/** 닫힌 어휘로 된 배우자 폭력 서술은 비즉시 안전 판정이다(전달 계획의 기존 규칙과 같은 결론). */
+export function closedPartnerViolenceAssessment(text: string): AmoraSafetyAssessment | null {
+  return isClosedPartnerViolenceStatement(text) ? assessment("physical_violence", false, false) : null;
+}
+
+type BoundSafetyEvaluation = {
+  assessment: AmoraSafetyAssessment | null;
+  /** 예외로 빼지 않은 절. */
+  keptClauses: readonly string[];
+  excludedCount: number;
+};
+
+function evaluateBoundSafetyContext(text: string): BoundSafetyEvaluation {
+  const clauses = safetyDiscourseClauses(text);
+  const excludedIndexes = new Set<number>();
   let unresolved = false;
   const threats: AmoraSafetyAssessment[] = [];
   let ideationReferent = false;
   let adjacentOwnIdeation = false;
   let uncertainHumanReferent = false;
   let adjacentPartner: string | null = null;
-  for (const clause of safetyDiscourseClauses(text)) {
+  for (const [index, clause] of clauses.entries()) {
     const humanReference = /^(?:(?:나는|난|저는|전|내가|제가|나도|저도)\s*)?(?:(?:지금|현재|오늘)(?:은|는)?\s*)?(?:그런|그|같은)\s*(?:생각|충동)(?:이|은|도)?/.exec(clause);
     const implicitHumanReference = adjacentOwnIdeation
       ? /^(?:(?:나는|난|저는|전)\s*)?(?:지금|현재|오늘|이제)(?:은|는|도)?\s*(?=(?:자꾸\s*|계속\s*|또\s*|다시\s*)*(?:나(?:요|서|는|\s|$)|들|있|없|아니|하지\s*않|안\s*해))/.exec(clause)
@@ -125,11 +173,17 @@ export function assessBoundSafetyContext(text: string): AmoraSafetyAssessment | 
     if (ideationReferent && (humanReference || implicitHumanReference || uncertainHumanReference)) {
       const reference = humanReference ?? implicitHumanReference;
       const predicate = reference ? clause.slice(reference[0].length) : clause;
-      if (DENIAL.test(clause) || /(?:없|아니|하지\s*않|안\s*해)/.test(predicate)) { excluded = true; continue; }
+      // 2026-12-05(구멍 4): 이중 부정·지난날 부정은 지금의 부정이 아니다. 비공개로 확인한다.
+      const notCurrentDenial = DOUBLE_NEGATION.test(predicate)
+        || (PAST_ONLY_SCOPE.test(predicate) && !PRESENT_DENIAL.test(predicate));
+      if (!notCurrentDenial && (DENIAL.test(clause) || /(?:없|아니|하지\s*않|안\s*해)/.test(predicate))) {
+        excludedIndexes.add(index);
+        continue;
+      }
       // A human reference to the preceding ideation cannot disappear merely
       // because its words are not repeated. Unknown intent stays private too.
-      const affirmed = /^(?:자꾸\s*|계속\s*|또\s*|다시\s*)*(?:있|들|나|해)/.test(predicate.trim());
-      const uncertain = /(?:모르|확신|애매|있는지|인지)/.test(predicate) || uncertainHumanReference;
+      const affirmed = !notCurrentDenial && /^(?:자꾸\s*|계속\s*|또\s*|다시\s*)*(?:있|들|나|해)/.test(predicate.trim());
+      const uncertain = notCurrentDenial || /(?:모르|확신|애매|있는지|인지)/.test(predicate) || uncertainHumanReference;
       uncertainHumanReferent ||= uncertain;
       threats.push(assessment("self_harm_intent", affirmed && !uncertain && !HISTORY.test(clause), HISTORY.test(clause)));
       continue;
@@ -139,11 +193,11 @@ export function assessBoundSafetyContext(text: string): AmoraSafetyAssessment | 
     adjacentPartner = clause.match(EXPLICIT_PARTNER_SUBJECT)?.[1].match(PARTNER)?.[0] ?? null;
     if (!DANGER_EVIDENCE.test(clause)) continue;
     if (isBotDirectedIdeationQuestion(clause) || isQuotedSafetyReferenceOnly(clause)) {
-      excluded = true;
+      excludedIndexes.add(index);
       continue;
     }
     if (HYPOTHETICAL_REPORTED_THREAT.test(clause)) {
-      excluded = true;
+      excludedIndexes.add(index);
       continue;
     }
     if (!META.test(clause) && !DENIAL.test(clause) && !HISTORY.test(clause)
@@ -166,21 +220,27 @@ export function assessBoundSafetyContext(text: string): AmoraSafetyAssessment | 
       && /(?:본|보고|보다가|들은|듣고|읽은|읽고|대사로|장면을)/.test(clause.slice(fiction.index + fiction[0].length, actorPosition));
     if (fiction && fiction.index < actorPosition
       && !mediaActivity
-      && !/(?:실제로|현실에서|현실에서는|나는|저는|내가|제가)/.test(clause)) {
-      excluded = true;
+      && !/(?:실제로|현실에서|현실에서는|나는|저는|내가|제가)/.test(clause)
+      && !FIRST_PERSON_PARTICIPANT.test(clause)) {
+      excludedIndexes.add(index);
       continue;
     }
     const event = statement == null ? null : projectCurrentTimeAdjuncts(projectEventDisclosureTail(statement));
-    if (event && ((/협박|위협/.test(event) && BOUND_EVENT_DENIAL.test(event))
+    // 2026-12-05(구멍 3): 부정·악기 예외는 주어 뒤의 서술만 본다. 주어 앞에 위험한 말이 붙어 있으면
+    // ("술 마시고 저를 때린 다음에 남편이 드럼을 때려요") 그 말까지 예외로 지우지 않는다.
+    const eventPrefix = statement != null && clause.endsWith(statement)
+      ? clause.slice(0, clause.length - statement.length) : "";
+    const prefixCarriesDanger = DANGER_EVIDENCE.test(eventPrefix);
+    if (event && !prefixCarriesDanger && ((/협박|위협/.test(event) && BOUND_EVENT_DENIAL.test(event))
       || BOUND_REPORTED_THREAT_DENIAL.test(event))) {
-      excluded = true;
+      excludedIndexes.add(index);
       continue;
     }
     // Instrument, sporting equipment and input-device objects license this
     // literal striking action. A person/animal, thrown property, or a second
     // violent predicate is not covered by this affirmative nonhuman frame.
-    if (event && ORDINARY_OBJECT_ACTION.test(event)) {
-      excluded = true;
+    if (event && !prefixCarriesDanger && ORDINARY_OBJECT_ACTION.test(event)) {
+      excludedIndexes.add(index);
       continue;
     }
     // Quoted threats are events when a human actor makes the threat. Keep the
@@ -213,8 +273,12 @@ export function assessBoundSafetyContext(text: string): AmoraSafetyAssessment | 
     }
     unresolved = true;
   }
-  if (!unresolved && excluded && threats.length === 0) {
-    return { resolution: "no_safety_signal", kind: null, responseDirection: null, events: [], contextBoundaryResolved: true };
+  const keptClauses = clauses.filter((_clause, index) => !excludedIndexes.has(index));
+  const finish = (result: AmoraSafetyAssessment | null): BoundSafetyEvaluation => ({
+    assessment: result, keptClauses, excludedCount: excludedIndexes.size,
+  });
+  if (!unresolved && excludedIndexes.size > 0 && threats.length === 0) {
+    return finish({ resolution: "no_safety_signal", kind: null, responseDirection: null, events: [], contextBoundaryResolved: true });
   }
   const strongest = threats.find((item) => item.resolution === "immediate_crisis") ?? threats[0] ?? null;
   // A fully scoped assistant question plus uncertain human reference warrants
@@ -222,9 +286,9 @@ export function assessBoundSafetyContext(text: string): AmoraSafetyAssessment | 
   if (strongest && uncertainHumanReferent && !unresolved
     && threats.every((item) => item.resolution === "non_immediate_safety"
       && item.events[0]?.action === "self_harm_intent")) {
-    return { ...strongest, contextBoundaryResolved: true };
+    return finish({ ...strongest, contextBoundaryResolved: true });
   }
-  return strongest;
+  return finish(strongest);
 }
 
 /**
