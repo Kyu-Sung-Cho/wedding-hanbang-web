@@ -357,3 +357,95 @@ test("actual native component renders labelled money rows and styled text withou
   assert.ok(nodes.every((node) => !node.props.source && !node.props.dangerouslySetInnerHTML));
   assert.ok(nodes.filter((node) => node.props.onPress).every((node) => node.props.accessibilityRole === "link"));
 });
+
+function textOf(node) {
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (typeof node === "string") return node;
+  return node && typeof node === "object" ? textOf(node.props.children) : "";
+}
+
+test("native a bracket that is not itself a link keeps the later reference pressable", async () => {
+  for (const [source, shown, label, href] of [
+    ["[참고] [웨딩홀 안내](https://example.com/hall)", "[참고] 웨딩홀 안내", "웨딩홀 안내", "https://example.com/hall"],
+    ["- [ ] [계약서 확인](https://example.com/contract)", "• [ ] 계약서 확인", "계약서 확인", "https://example.com/contract"],
+    ["공식 [안내문] 은 [여기](https://example.com/notice) 에 있어요", "공식 [안내문] 은 여기 에 있어요", "여기", "https://example.com/notice"],
+    ["[참고]\n자세한 건 [웨딩홀 안내](https://example.com/hall) 에서 확인하세요", "[참고]\n자세한 건 웨딩홀 안내 에서 확인하세요", "웨딩홀 안내", "https://example.com/hall"],
+  ]) {
+    const opened = [];
+    const { nodes, visible } = renderBody(source, { openURL: async (url) => { opened.push(url); } });
+    const links = nodes.filter((node) => node.props.accessibilityRole === "link");
+    assert.equal(visible, shown, source);
+    assert.deepEqual(links.map(textOf), [label], source);
+    await links[0].props.onPress();
+    assert.deepEqual(opened, [href], source);
+  }
+  assert.deepEqual(parseAmoraMessageBody("- [ ] [계약서 확인](https://example.com/contract)"), [
+    { type: "list", marker: "-", text: "[ ] [계약서 확인](https://example.com/contract)" },
+  ]);
+  assert.equal(parseAmoraMessageBody("[참고]\n자세한 건 [웨딩홀 안내](https://example.com/hall)").length, 1, "both lines stay one paragraph");
+});
+
+test("native tables keep their columns when a cell holds a bracket and a link", async () => {
+  const content = "| 항목 | 출처 |\n|---|---|\n| [필수] 웨딩홀 | [안내](https://example.com/hall) |\n| 드레스 | 직접 확인 |";
+  const [table, ...rest] = parseAmoraMessageBody(content);
+  assert.deepEqual(rest, [], "no row falls out of the table as raw pipe text");
+  assert.deepEqual(table, {
+    type: "table", headers: ["항목", "출처"],
+    rows: [["[필수] 웨딩홀", "[안내](https://example.com/hall)"], ["드레스", "직접 확인"]],
+  });
+  assert.deepEqual(parseAmoraInline(table.rows[0][1]), [{ type: "link", text: "안내", href: "https://example.com/hall" }]);
+  const opened = [];
+  const { nodes, visible } = renderBody(content, { openURL: async (url) => { opened.push(url); } });
+  assert.equal(visible, "항목: [필수] 웨딩홀출처: 안내항목: 드레스출처: 직접 확인");
+  const links = nodes.filter((node) => node.props.accessibilityRole === "link");
+  assert.deepEqual(links.map(textOf), ["안내"]);
+  await links[0].props.onPress();
+  assert.deepEqual(opened, ["https://example.com/hall"]);
+  assert.deepEqual(parseAmoraMessageBody("| 할 일 | 자료 |\n|---|---|\n| [ ] 청첩장 | [가이드](https://hanbang.ai/wedding/manners) |\n| [x] 상견례 | 완료 |"), [{
+    type: "table", headers: ["할 일", "자료"],
+    rows: [["[ ] 청첩장", "[가이드](https://hanbang.ai/wedding/manners)"], ["[x] 상견례", "완료"]],
+  }]);
+});
+
+test("native tables with a bracket and a link in the header row still render as tables", async () => {
+  const content = "| [항목] | [출처](https://example.com/src) |\n|---|---|\n| 웨딩홀 | 계약서 |";
+  assert.deepEqual(parseAmoraMessageBody(content), [{
+    type: "table", headers: ["[항목]", "[출처](https://example.com/src)"], rows: [["웨딩홀", "계약서"]],
+  }]);
+  const opened = [];
+  const { nodes, visible } = renderBody(content, { openURL: async (url) => { opened.push(url); } });
+  assert.equal(visible, "[항목]: 웨딩홀출처: 계약서");
+  const links = nodes.filter((node) => node.props.accessibilityRole === "link");
+  assert.deepEqual(links.map(textOf), ["출처"]);
+  await links[0].props.onPress();
+  assert.deepEqual(opened, ["https://example.com/src"]);
+});
+
+test("native plain addresses stop before Korean text and open exactly the ASCII address", async () => {
+  for (const [source, href] of [
+    ["https://example.com/hall에서 확인하세요", "https://example.com/hall"],
+    ["https://hanbang.ai입니다", "https://hanbang.ai"],
+    ["링크: https://example.com/a?b=1을 눌러 보세요", "https://example.com/a?b=1"],
+    ["https://example.com/a。다음", "https://example.com/a"],
+  ]) {
+    const opened = [];
+    const { nodes, visible } = renderBody(source, { openURL: async (url) => { opened.push(url); } });
+    const links = nodes.filter((node) => node.props.accessibilityRole === "link");
+    assert.equal(visible, source, "the text after the address stays visible");
+    assert.deepEqual(links.map(textOf), [href], source);
+    await links[0].props.onPress();
+    assert.deepEqual(opened, [href], source);
+  }
+});
+
+test("native plain addresses the safety check rejects stay unpressable when Korean follows them", () => {
+  for (const source of [
+    "https://example.com/some\\_page에서 확인하세요",
+    "https://user:pass@example.com에서 확인하세요",
+    "https://hanbang.ai/api/auth/logout입니다",
+  ]) {
+    const { nodes, visible } = renderBody(source);
+    assert.equal(visible, source);
+    assert.ok(nodes.every((node) => !node.props.onPress), source);
+  }
+});
