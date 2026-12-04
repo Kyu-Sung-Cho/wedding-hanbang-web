@@ -8,8 +8,6 @@ import {
   EXAMPLE_HOME,
   FIRST_CHAT_COPY,
   FIRST_CHAT_INPUT_COPY,
-  HOME_COPY,
-  HOME_STATE_COPY,
   INVITATION_REGIONS,
   firstChatCarryOver,
   type FirstChatModel,
@@ -28,6 +26,8 @@ import InvitationFirstChat from "../InvitationFirstChat";
 import InvitationHome from "../InvitationHome";
 import type { InvitationLeadDecision } from "../InvitationParts";
 import { rememberFirstChatLater, useFirstChatLater } from "./firstChatLater";
+import { isJourneyResponse } from "./invitationGuards";
+import LiveHomeToday from "./LiveHomeToday";
 import {
   DemoExampleNote,
   LiveColumn,
@@ -35,13 +35,13 @@ import {
   LiveLoadingScreen,
   LiveMessageScreen,
   LiveNotice,
-  LiveRetry,
 } from "./LiveParts";
 import LiveLoungeNotices, { AMORA_TUTORIAL_TARGET } from "./LiveLoungeNotices";
 import LiveWebSpace from "./LiveWebSpace";
 import { LIVE_CONDITIONS_PARAM, LIVE_SCHEDULE_PATH, liveConditionsHref, liveRoute } from "./liveRoutes";
 import { CONDITIONS_SAVE_FAILED, HOME_LOAD_FAILED, LIVE_RETRY_LABEL } from "./liveStateCopy";
 import { useInvitationConditions, useInvitationHome, type InvitationConditionsState } from "./useInvitationHome";
+import { useInvitationQuery } from "./useInvitationQuery";
 import { useLiveIdentity, useWideScreen } from "./useLiveIdentity";
 
 /** 하단 메뉴의 "일정" 칸은 실제 커플의 일정 화면을 연다. */
@@ -167,10 +167,20 @@ export default function LiveLounge() {
   );
 }
 
-/** 좁은 화면의 청첩장 홈. 두 분이 정할 것을 읽지 못하면 빈 목록으로 숨기지 않고 다시 불러오기를 준다. */
+/**
+ * 좁은 화면의 청첩장 홈. 알림 자리 아래는 홈의 오늘(구슬 시안 ③: 하루 한 번 말하는 구슬과 네 칸, `LiveHomeToday`)이다.
+ * 두 분이 정할 것을 읽지 못하면 빈 목록으로 숨기지 않고 지금 정할 일 칸에 다시 불러오기를 준다.
+ */
 function LiveHome({ leadDecision }: { leadDecision?: InvitationLeadDecision }) {
   const identity = useLiveIdentity();
   const home = useInvitationHome(identity);
+  // 홈의 오늘의 준비 순서 줄과 다음 안내. 넓은 화면과 준비 순서 화면이 이미 읽는 경로다. 읽지 못하면 그 두 줄만 빠진다.
+  const journey = useInvitationQuery("/journey", {
+    owner: identity.owner,
+    enabled: !identity.isDemo,
+    refreshKey: identity.refreshKey,
+    accept: isJourneyResponse,
+  });
 
   if (identity.isDemo) {
     return (
@@ -197,21 +207,6 @@ function LiveHome({ leadDecision }: { leadDecision?: InvitationLeadDecision }) {
   }
 
   const model = homeWithStepActors(home.data);
-  const heading = <h2 className="font-inv-serif text-[18px] font-bold">{HOME_COPY.decisionsHeading}</h2>;
-  // 앞줄(조건 묻기)이 있으면 제목은 그 목록이 이미 그린다.
-  const status = home.data.degraded.includes("decisions") ? (
-    <section className="flex flex-col gap-2">
-      {leadDecision ? null : heading}
-      <LiveNotice tone="error">{HOME_STATE_COPY.decisionsUnavailable}</LiveNotice>
-      <LiveRetry onRetry={home.reload} />
-    </section>
-  ) : model.decisions.length === 0 && !leadDecision ? (
-    <section className="flex flex-col gap-1.5">
-      {heading}
-      <LiveNotice>{HOME_STATE_COPY.noDecisions}</LiveNotice>
-    </section>
-  ) : null;
-
   return (
     <LiveColumn>
       <InvitationHome
@@ -221,7 +216,15 @@ function LiveHome({ leadDecision }: { leadDecision?: InvitationLeadDecision }) {
         tabTutorialTargets={TAB_TUTORIAL_TARGETS}
         notices={<LiveLoungeNotices />}
         leadDecision={leadDecision}
-        status={status}
+        today={
+          <LiveHomeToday
+            variant="home"
+            home={home.data}
+            journeyRows={journey.data?.journey.rows ?? []}
+            leadDecision={leadDecision}
+            onRetry={home.reload}
+          />
+        }
         footer={<LiveFooter />}
       />
     </LiveColumn>

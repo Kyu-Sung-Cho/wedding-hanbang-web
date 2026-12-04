@@ -66,6 +66,11 @@ type InvitationWebSpaceProps = {
   notices?: ReactNode;
   /** 실제 커플 화면: "두 분이 정할 것" 맨 앞에 더하는 한 줄(조건이 비어 있을 때 첫 대화를 다시 연다). */
   leadDecision?: InvitationLeadDecision;
+  /**
+   * 실제 커플 화면: 오늘 칸의 홈의 오늘(구슬 시안 ③, 하루 한 번 말하는 구슬과 네 칸). 넘기면 "두 분이 정할 것" 카드
+   * 자리에 이것을 그린다(오늘 한 일 카드는 그대로). 예시 커플은 넘기지 않아 11-17 시안 그대로다.
+   */
+  today?: ReactNode;
   /** 실제 커플 화면: 준비 공간 맨 아래(다른 화면으로 가는 링크, AI 서비스 고지). */
   footer?: ReactNode;
   className?: string;
@@ -212,6 +217,7 @@ export default function InvitationWebSpace({
   emptyStates,
   notices,
   leadDecision,
+  today,
   footer,
   className,
 }: InvitationWebSpaceProps) {
@@ -330,9 +336,13 @@ export default function InvitationWebSpace({
         <div {...panelProps("today")}>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4">
             <article className={cx("flex flex-col gap-1", CARD)}>
-              <h2 className="mb-2 font-inv-serif text-[18px] font-bold">{WEB_COPY.decisionsHeading}</h2>
-              <DecisionRows decisions={decisions} variant="web" resolveRoute={resolveRoute} lead={leadDecision} />
-              {model.decisions.length === 0 ? emptyStates?.decisions : null}
+              {today ?? (
+                <>
+                  <h2 className="mb-2 font-inv-serif text-[18px] font-bold">{WEB_COPY.decisionsHeading}</h2>
+                  <DecisionRows decisions={decisions} variant="web" resolveRoute={resolveRoute} lead={leadDecision} />
+                  {model.decisions.length === 0 ? emptyStates?.decisions : null}
+                </>
+              )}
             </article>
             <article className={cx("flex flex-col gap-3", CARD)}>
               <h2 className="font-inv-serif text-[18px] font-bold">{WEB_COPY.activityHeading}</h2>

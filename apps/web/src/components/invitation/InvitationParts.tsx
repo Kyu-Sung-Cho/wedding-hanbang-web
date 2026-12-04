@@ -139,7 +139,8 @@ const DECISION_TONE = {
   },
 } as const;
 
-function OwnerTag({ owner }: { owner: DecisionItem["owner"] }) {
+/** 할 일 꼬리표("함께"는 분홍, 사람 이름은 돌빛). 두 분이 정할 것과 홈의 지금 정할 일이 같이 쓴다. */
+export function OwnerTag({ owner }: { owner: DecisionItem["owner"] }) {
   const together = owner.kind === "together";
   return (
     <span className={cx("rounded-full px-2.5 py-[5px] text-[12px]", together ? "bg-inv-blush" : "bg-inv-stone")}>

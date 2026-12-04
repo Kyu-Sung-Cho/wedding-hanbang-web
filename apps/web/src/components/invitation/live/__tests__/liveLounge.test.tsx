@@ -6,6 +6,8 @@ import {
   FIRST_CHAT_INPUT_COPY,
   HOME_COPY,
   HOME_STATE_COPY,
+  HOME_TODAY_COPY,
+  WEB_COPY,
 } from "@hanbang/shared/invitation";
 
 import type { ComputedNotification } from "@/hooks/useNotifications";
@@ -19,10 +21,13 @@ import {
   type PreparationStartStage,
 } from "@hanbang/shared/invitation";
 
+import { ymdInKst } from "@/lib/utils/kstDate";
+
 import { readFirstChatLater, resetFirstChatLaterForTest } from "../firstChatLater";
+import { homeVoiceStorageKey, resetHomeVoiceMemoryForTest } from "../homeVoiceMemory";
 import LiveLounge from "../LiveLounge";
 import { ACTIVITY, MISSING_CONDITIONS, conditionsResponse, hallsResponse, homeResponse, journeyResponse } from "./liveFixtures";
-import { buttonNamed, cleanup, clearWide, click, json, linkTo, mockApi, mockWide, render, text } from "./liveTestKit";
+import { apiError, buttonNamed, cleanup, clearWide, click, json, linkTo, mockApi, mockWide, render, text } from "./liveTestKit";
 
 /**
  * 웨딩 라운지의 첫 대화에서 나가는 길과 사진 머리 아래 알림 자리(2026-11-17 파운더 디자인 아티팩트, 원문 "이 디자인
@@ -146,6 +151,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.restoreAllMocks();
   resetFirstChatLaterForTest();
+  resetHomeVoiceMemoryForTest();
   window.localStorage.clear();
   window.sessionStorage.clear();
   window.history.replaceState(null, "", "/wedding/lounge");
@@ -173,6 +179,8 @@ function routes(overrides: Parameters<typeof mockApi>[0] = {}) {
   return mockApi({
     "GET /api/invitation/conditions": json(conditionsResponse()),
     "GET /api/invitation/home": json(homeResponse()),
+    // 홈의 오늘의 준비 순서 줄과 다음 안내(조건을 다 알려 주고 상대가 합류한 커플: 지금은 웨딩홀 단계).
+    "GET /api/invitation/journey": json(journeyResponse()),
     // 홈 알림 자리의 오늘의 한 가지. 운영의 지금 상태(서버 스위치 꺼짐)다.
     "GET /api/amora/today-one": json({ available: false }),
     ...overrides,
@@ -280,6 +288,101 @@ describe("첫 대화에서 나가는 길(이미 쓰던 커플이 갇히지 않�
     expect(today?.textContent).not.toContain(HOME_STATE_COPY.noDecisions);
     // 웨딩홀 후보 칸의 "조건 알려 주기"도 첫 대화를 다시 연다.
     expect(linkTo(container.querySelector('[data-panel="halls"]') as Element, "/wedding/lounge?conditions=1")).not.toBeNull();
+  });
+});
+
+describe("홈의 오늘(구슬 시안 ③: 하루 한 번 말하는 구슬과 네 칸)", () => {
+  const sectionKeys = (scope: ParentNode) =>
+    Array.from(scope.querySelectorAll("[data-home-today-section]")).map((node) => node.getAttribute("data-home-today-section"));
+  const spokenLines = (scope: ParentNode) =>
+    Array.from(scope.querySelectorAll("[data-home-voice] .sr-only")).map((node) => node.textContent);
+
+  it("좁은 화면: 알림 자리 아래에서 구슬이 오늘의 한 가지를 짚고, 그 아래를 칸으로 나눈다(빈 칸은 숨긴다)", async () => {
+    routes();
+    const { container } = await render(<LiveLounge />);
+    const today = container.querySelector('[data-home-today="home"]') as Element;
+    expect(today).not.toBeNull();
+    const first = homeResponse().home.decisions[0];
+    expect(spokenLines(today)).toEqual([HOME_TODAY_COPY.greeting("민지"), HOME_TODAY_COPY.focus(first.title)]);
+    // 오늘 운영에는 답을 기다리는 문의가 없어 그 칸은 숨긴다.
+    expect(sectionKeys(today)).toEqual(["decide", "prepared", "next"]);
+    expect(today.querySelector("[data-today-one]")?.getAttribute("data-decision")).toBe(first.id);
+    expect(text(today.querySelector('[data-home-today-item="journey"]'))).toContain("지금은 웨딩홀 상담과 계약 차례예요");
+    expect(text(today.querySelector('[data-home-today-item="journey-families"]'))).toContain("첫인사와 상견례");
+    expect(today.querySelector('[data-home-today-item="journey"]')?.getAttribute("href")).toBe("/wedding/journey");
+    // 원래의 "두 분이 정할 것" 목록은 지금 정할 일 칸이 대신한다(같은 줄, 같은 꼬리표).
+    expect(container.textContent).not.toContain(HOME_COPY.decisionsHeading);
+    expect(decisionIds(today)).toEqual(homeResponse().home.decisions.map((decision) => decision.id));
+    // 알림 자리(첫 실행 안내가 사는 곳)는 그대로 홈의 오늘 위에 있다.
+    const notices = container.querySelector("[data-live-notices]") as Element;
+    expect(notices.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('[data-first-run-tutorial="lounge-invite,amora-fab"]')).not.toBeNull();
+  });
+
+  it("구슬은 사람마다 하루에 한 번(한국 날짜) 말하고, 같은 날 다시 열면 글만 보인다. 이 브라우저에는 날짜만 남는다", async () => {
+    routes();
+    const first = await render(<LiveLounge />);
+    expect(first.container.querySelector("[data-home-voice]")?.getAttribute("data-home-voice")).toBe("speak");
+    expect(window.localStorage.getItem(homeVoiceStorageKey("user-1"))).toBe(ymdInKst());
+    await cleanup();
+
+    routes();
+    const second = await render(<LiveLounge />);
+    expect(second.container.querySelector("[data-home-voice]")?.getAttribute("data-home-voice")).toBe("still");
+    expect(spokenLines(second.container)).toHaveLength(2);
+  });
+
+  it("조건이 비어 있으면 조건 묻기 줄이 오늘의 한 가지가 되고, 준비 순서 줄은 두 분 것이 아니라 빠진다", async () => {
+    window.localStorage.setItem("hanbang_invitation_first_chat_later:user-1", "1");
+    routes({
+      "GET /api/invitation/conditions": json(MISSING_CONDITIONS),
+      "GET /api/invitation/journey": json({
+        ...journeyResponse(),
+        journey: {
+          ...journeyResponse().journey,
+          rows: journeyResponse().journey.rows.map((row, index) =>
+            index === 0 ? { ...row, state: "now" as const } : { ...row, state: "next" as const },
+          ),
+        },
+      }),
+    });
+    const { container } = await render(<LiveLounge />);
+    const today = container.querySelector('[data-home-today="home"]') as Element;
+    expect(today.querySelector("[data-today-one]")?.getAttribute("data-decision")).toBe("ask-conditions");
+    expect(spokenLines(today)[1]).toBe(HOME_TODAY_COPY.focus(ASK_CONDITIONS_COPY.title));
+    expect(sectionKeys(today)).toEqual(["decide", "next"]);
+  });
+
+  it("정할 것이 정말 없으면 구슬이 그렇다고 말하고, 지금 정할 일 칸은 빈 칸으로 그리지 않는다", async () => {
+    routes({ "GET /api/invitation/home": json(homeResponse({ home: { ...homeResponse().home, decisions: [] } })) });
+    const { container } = await render(<LiveLounge />);
+    const today = container.querySelector('[data-home-today="home"]') as Element;
+    expect(spokenLines(today)).toEqual([HOME_STATE_COPY.noDecisions]);
+    expect(sectionKeys(today)).toEqual(["prepared", "next"]);
+  });
+
+  it("준비 순서를 읽지 못해도 홈은 그대로이고 그 두 줄만 빠진다", async () => {
+    routes({ "GET /api/invitation/journey": apiError(503, "JOURNEY_UNAVAILABLE", "준비 순서를 불러오지 못했어요.") });
+    const { container } = await render(<LiveLounge />);
+    const today = container.querySelector('[data-home-today="home"]') as Element;
+    expect(sectionKeys(today)).toEqual(["decide"]);
+    expect(spokenLines(today)).toHaveLength(2);
+  });
+
+  it("넓은 화면: 오늘 칸의 정할 것 카드 자리에 같은 구슬(작은 크기)과 칸이 오고, 오늘 한 일 카드는 그대로다", async () => {
+    mockWide(true);
+    routes({
+      "GET /api/invitation/activity": json(ACTIVITY),
+      "GET /api/invitation/halls": json(hallsResponse()),
+    });
+    const { container } = await render(<LiveLounge />);
+    const panel = container.querySelector('[data-panel="today"]') as Element;
+    const today = panel.querySelector('[data-home-today="web"]') as Element;
+    expect(today).not.toBeNull();
+    expect(today.querySelector("svg.amora-orb")?.getAttribute("width")).toBe("36");
+    expect(sectionKeys(today)).toEqual(["decide", "prepared", "next"]);
+    expect(text(panel)).toContain(WEB_COPY.activityHeading);
+    expect(text(panel)).not.toContain(WEB_COPY.decisionsHeading);
   });
 });
 

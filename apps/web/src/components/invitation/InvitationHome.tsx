@@ -47,6 +47,12 @@ type InvitationHomeProps = {
    * 예시 커플은 넘기지 않아 아티팩트 모양 그대로다.
    */
   status?: ReactNode;
+  /**
+   * 실제 커플 화면: 홈의 오늘(구슬 시안 ③, 하루 한 번 말하는 구슬과 네 칸). 넘기면 알림 바로 아래에 이것을 그리고,
+   * "두 분이 정할 것" 목록과 `status` 는 그리지 않는다(그 일은 네 칸의 지금 정할 일이 한다). 아모라 소식은 그 아래에
+   * 그대로 온다. 예시 커플은 넘기지 않아 11-17 시안 그대로다.
+   */
+  today?: ReactNode;
   /** 실제 커플 화면: 스크롤 칸 맨 아래(다른 화면으로 가는 링크, AI 서비스 고지). */
   footer?: ReactNode;
   className?: string;
@@ -139,6 +145,7 @@ export default function InvitationHome({
   notices,
   leadDecision,
   status,
+  today,
   footer,
   className,
 }: InvitationHomeProps) {
@@ -171,14 +178,15 @@ export default function InvitationHome({
         )}
       >
         {notices}
+        {today}
         {model.update ? <HomeAmoraUpdate update={model.update} resolveRoute={resolveRoute} /> : null}
-        {decisions.length > 0 ? (
+        {today === undefined && decisions.length > 0 ? (
           <section className="flex flex-col">
             <h2 className="mb-1.5 font-inv-serif text-[18px] font-bold">{HOME_COPY.decisionsHeading}</h2>
             <DecisionRows decisions={decisions} variant="home" resolveRoute={resolveRoute} lead={leadDecision} />
           </section>
         ) : null}
-        {status}
+        {today === undefined ? status : null}
         {footer}
       </div>
 
