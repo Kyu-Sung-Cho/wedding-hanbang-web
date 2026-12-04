@@ -522,7 +522,7 @@ test("the lounge reads the device answers once per person and hands them to the 
   const lounge = code("../../app/(tabs)/lounge.tsx");
   assert.match(
     lounge,
-    /void readFirstMeetingAnswers\(AsyncStorage\)\.then\(\(answers\) => \{\s*if \(!active\)\s*return;\s*setFirstMeeting\(\{\s*owner,\s*carry: answers \? firstChatCarryOver\(answers, Date\.now\(\)\) : null,\s*fresh: answeredFirstMeetingThisRun\(\),\s*\}\);\s*\}\);/u,
+    /void readFirstMeetingAnswers\(AsyncStorage\)\.then\(\(answers\) => \{\s*if \(!active\)\s*return;\s*setFirstMeeting\(\{\s*owner,\s*carry: answers \? firstChatCarryOver\(answers, Date\.now\(\)\) : null,\s*fresh: answeredFirstMeetingThisRun\(owner\),\s*\}\);\s*\}\);/u,
   );
   // 한 번만, 저장된 값과 첫 만남의 답을 둘 다 읽은 뒤에 옮긴다.
   assert.match(lounge, /if \(!conditions \|\| firstMeeting === null \|\| answersSeededRef\.current\)\s*return;/u);

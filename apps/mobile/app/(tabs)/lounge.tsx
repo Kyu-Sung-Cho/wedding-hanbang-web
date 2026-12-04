@@ -818,7 +818,7 @@ export default function DashboardScreen() {
       setFirstMeeting({
         owner,
         carry: answers ? firstChatCarryOver(answers, Date.now()) : null,
-        fresh: answeredFirstMeetingThisRun(),
+        fresh: answeredFirstMeetingThisRun(owner),
       });
     });
     return () => {

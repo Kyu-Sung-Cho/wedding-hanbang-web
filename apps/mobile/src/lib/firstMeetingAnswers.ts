@@ -45,9 +45,13 @@ export type FirstMeetingStorage = {
  * 누른 사람만 그렇게 연다(`?conditions=1`). 첫 대화가 원래 열리는 사람(처음 가입한 사람)은 이것과 상관없이 이어 받는다.
  */
 let answeredInThisRun = false;
+/** 답한 뒤 처음 읽은 계정. 그 계정만 "방금 답하고 들어온 사람"으로 본다(같은 실행에서 다른 계정으로 바꿔 들어와도 그 계정의 건너뛰기는 그대로). */
+let claimedBy: string | null = null;
 
-export function answeredFirstMeetingThisRun(): boolean {
-  return answeredInThisRun;
+export function answeredFirstMeetingThisRun(owner: string): boolean {
+  if (!answeredInThisRun) return false;
+  if (claimedBy === null) claimedBy = owner;
+  return claimedBy === owner;
 }
 
 /** 시작 화면에서 두 질문에 다 답했을 때 부른다. 시기는 고른 날(한국 날짜) 기준의 해로 굳혀 둔다. */
@@ -59,6 +63,7 @@ export async function rememberFirstMeetingAnswers(
 ): Promise<FirstMeetingAnswers> {
   const answers: FirstMeetingAnswers = { stage, timing: firstMeetingTiming(timing, now), savedAt: now };
   answeredInThisRun = true;
+  claimedBy = null;
   try {
     await storage.setItem(FIRST_MEETING_STORAGE_KEY, serializeFirstMeetingAnswers(answers));
   } catch {
@@ -86,6 +91,7 @@ export async function readFirstMeetingAnswers(
 
 export async function clearFirstMeetingAnswers(storage: FirstMeetingStorage): Promise<void> {
   answeredInThisRun = false;
+  claimedBy = null;
   try {
     await storage.removeItem(FIRST_MEETING_STORAGE_KEY);
   } catch {

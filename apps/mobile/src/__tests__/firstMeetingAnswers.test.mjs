@@ -112,19 +112,29 @@ test("a failing storage never throws: nothing is carried and the first chat asks
   assert.equal(await readFirstMeetingAnswers(broken, DEC_4), null);
 });
 
-test("answering marks this app run only (in memory), and clearing unmarks it even when the storage fails", async () => {
+test("answering marks this app run only (in memory) for the first account that reads it, and clearing unmarks it", async () => {
   // 라운지는 이 표시가 있을 때만 건너뛴 적이 있는 첫 대화를 연다(방금 답하고 들어온 사람). 기기에는 적지 않는다.
+  const A = "0b6f6c55-7d39-4a39-9d3c-5f0e7a0f9c11";
+  const B = "7a1c2d3e-4f50-4617-8899-aabbccddeeff";
   await clearFirstMeetingAnswers(memoryStorage());
-  assert.equal(answeredFirstMeetingThisRun(), false);
+  assert.equal(answeredFirstMeetingThisRun(A), false);
   const storage = memoryStorage();
   await rememberFirstMeetingAnswers(storage, "start", "this-year", DEC_4);
-  assert.equal(answeredFirstMeetingThisRun(), true);
   assert.deepEqual([...storage.values.keys()], [KEY], "표시를 기기에 따로 적었다");
+  assert.equal(answeredFirstMeetingThisRun(A), true, "답한 뒤 처음 들어온 계정");
+  assert.equal(answeredFirstMeetingThisRun(A), true, "같은 계정은 다시 읽어도 그대로");
+  // 같은 실행에서 다른 계정으로 바꿔 들어오면 그 계정의 건너뛰기는 그대로 둔다(독립 검토).
+  assert.equal(answeredFirstMeetingThisRun(B), false);
   await clearFirstMeetingAnswers(memoryStorage({ failRemove: true }));
-  assert.equal(answeredFirstMeetingThisRun(), false);
-  // 기기에 적지 못해도 표시는 남는다(이어 받을 답이 없으니 라운지는 아무것도 열지 않는다).
+  assert.equal(answeredFirstMeetingThisRun(A), false, "지운 뒤에도 남았다");
+  // 다시 답하면 그때 처음 들어온 계정이 갖는다.
   await rememberFirstMeetingAnswers(memoryStorage({ failSet: true }), "start", "this-year", DEC_4);
-  assert.equal(answeredFirstMeetingThisRun(), true);
+  assert.equal(answeredFirstMeetingThisRun(B), true);
+  assert.equal(answeredFirstMeetingThisRun(A), false);
+  // 지우지 않고 다시 답해도(앞 답을 지우는 신호를 놓쳐도) 새 답은 그 뒤 처음 들어온 계정이 갖는다.
+  await rememberFirstMeetingAnswers(memoryStorage(), "researching", "unknown", DEC_4);
+  assert.equal(answeredFirstMeetingThisRun(A), true);
+  assert.equal(answeredFirstMeetingThisRun(B), false);
   await clearFirstMeetingAnswers(memoryStorage());
 });
 
