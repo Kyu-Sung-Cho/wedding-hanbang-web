@@ -165,4 +165,37 @@ describe("아모라의 정보 안내는 클릭 가능한 출처로 표시한다"
     expect(container.querySelectorAll("tbody td")).toHaveLength(2);
     expect(container.textContent).toContain(source);
   });
+
+  it.each([
+    ["[참고] [웨딩홀 안내](https://example.com/hall)", "웨딩홀 안내", "https://example.com/hall"],
+    ["공식 [안내문] 은 [여기](https://example.com/notice) 에 있어요", "여기", "https://example.com/notice"],
+  ])("앞에 링크가 아닌 대괄호가 있어도 뒤의 자료 링크를 원문으로 남기지 않는다: %s", (content, label, href) => {
+    render(content);
+    const links = [...container.querySelectorAll("a")];
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([[label, href]]);
+    expect(container.textContent).not.toContain("](");
+  });
+
+  it("표 칸이나 머리 행에 대괄호와 링크가 있어도 열이 흩어지지 않는다", () => {
+    render("| 항목 | 출처 |\n|---|---|\n| [필수] 웨딩홀 | [안내](https://example.com/hall) |\n| 드레스 | 직접 확인 |");
+    const rows = [...container.querySelectorAll("tbody tr")];
+    expect(rows.map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent))).toEqual([
+      ["[필수] 웨딩홀", "안내"], ["드레스", "직접 확인"],
+    ]);
+    expect(rows[0].querySelectorAll("td")[1].querySelector("a")?.getAttribute("href")).toBe("https://example.com/hall");
+    render("| [항목] | [출처](https://example.com/src) |\n|---|---|\n| 웨딩홀 | 계약서 |");
+    expect([...container.querySelectorAll("thead th")].map((cell) => cell.textContent)).toEqual(["[항목]", "출처"]);
+    expect(container.querySelector("thead a")?.getAttribute("href")).toBe("https://example.com/src");
+    expect([...container.querySelectorAll("tbody td")].map((cell) => cell.textContent)).toEqual(["웨딩홀", "계약서"]);
+  });
+
+  it.each([
+    ["https://example.com/hall에서 확인하세요", "https://example.com/hall"],
+    ["https://hanbang.ai입니다", "https://hanbang.ai"],
+  ])("주소 바로 뒤의 한글은 주소에 붙이지 않고 정확한 주소만 연다: %s", (content, href) => {
+    render(content);
+    const links = [...container.querySelectorAll("a")];
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([[href, href]]);
+    expect(container.textContent).toContain(content);
+  });
 });

@@ -19,6 +19,12 @@ import { HOME_SERVICES } from "../lib/dashboardExperience.mjs";
 const mobileRoot = fileURLToPath(new URL("../../", import.meta.url));
 const read = (relative) => readFileSync(join(mobileRoot, relative), "utf8");
 const exists = (relative) => existsSync(join(mobileRoot, relative));
+/** 주석을 걷은 코드. 지운 이유를 적은 주석이 "아직 있다"로 읽히지 않게 한다(`https://` 의 `//` 는 남긴다). */
+const withoutComments = (text) =>
+  text
+    .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/gu, " ")
+    .replace(/\/\*[\s\S]*?\*\//gu, " ")
+    .replace(/(^|[^:"'`\\])\/\/.*$/gmu, "$1 ");
 
 const BACK_TO_LOUNGE =
   /router\.canGoBack\(\) \? router\.back\(\) : router\.replace\("\/\(tabs\)\/lounge"\)/u;
@@ -119,10 +125,11 @@ test("내 정보 sends a signed-out person to login, but not someone whose sessi
 
 test("내 정보 clears the previous account's details before showing another account", () => {
   // 탭이 아니라 쌓인 화면이라, 설정에서 로그아웃하고 다른 계정으로 들어온 뒤 뒤로 가기로 다시 나타날 수 있다.
+  // 커뮤니티 활동 수는 2026-11-21 에 화면에서 뺐으므로 비울 것은 프로필과 아바타 둘이다.
   const profile = read("app/profile.tsx");
   assert.match(
     profile,
-    /shownOwnerRef\.current === owner\) return;\s*setProfile\(null\);\s*setAvatar\(null\);\s*setStats\(EMPTY_STATS\);/u,
+    /shownOwnerRef\.current === owner\) return;\s*setProfile\(null\);\s*setAvatar\(null\);\s*\}\);/u,
   );
   assert.match(profile, /shownOwnerRef\.current = profile\?\.userId \?\? null;/u);
 });
@@ -187,7 +194,11 @@ test("the screens that left the tab bar stay reachable behind 내 정보 and 공
   for (const pathname of ["/schedule", "/budget", "/etiquette", "/market-prices", "/settings"]) {
     assert.ok(profile.includes(`pathname: "${pathname}"`), `내 정보가 ${pathname} 를 열지 않는다`);
   }
-  assert.match(profile, /pathname: "\/community\/my-posts"/u);
+  // 2026-11-21 커뮤니티를 닫았다. 내 정보는 커뮤니티 화면(내 글·내 북마크·내 동기방·차단 관리)을 열지 않고
+  // 활동 수(작성글·댓글·북마크·받은 추천)도 보이지 않는다. 화면 파일은 남아 있다(위 검사).
+  const profileCode = withoutComments(profile);
+  assert.doesNotMatch(profileCode, /\/community\//u, "내 정보가 아직 커뮤니티 화면으로 간다");
+  assert.doesNotMatch(profileCode, /커뮤니티|작성글|받은 추천|북마크|동기방|차단 관리/u, "내 정보에 커뮤니티 칸이 남았다");
   // 체크리스트는 아모라 대화 머리의 「공유 할 일」(`/amora-preparation`)이 연다.
   assert.match(read("app/amora-preparation.tsx"), /router\.push\("\/checklist"\)/u);
   assert.match(read("src/lib/amoraChatHeader.ts"), /pathname: "\/amora-preparation"/u);

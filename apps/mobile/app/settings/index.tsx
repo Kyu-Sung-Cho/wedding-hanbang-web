@@ -63,7 +63,6 @@ import AppGuide from "@/components/AppGuide";
 import InviteCodeCard from "@/components/invite/InviteCodeCard";
 import TodayOnePreferenceControl from "@/components/settings/TodayOnePreferenceControl";
 import AmoraCarePreferenceControl from "@/components/settings/AmoraCarePreferenceControl";
-import CommunityReplyPushPreferenceControl from "@/components/settings/CommunityReplyPushPreferenceControl";
 import AmoraPushPreferenceControl from "@/components/settings/AmoraPushPreferenceControl";
 
 type SettingsData = WeddingSettingsData;
@@ -241,7 +240,6 @@ export default function SettingsScreen() {
   // 변경 사항 감지
   const hasChanges = data && initialData && (
     data.nickname !== initialData.nickname ||
-    data.communityNickname !== initialData.communityNickname ||
     data.weddingDate !== initialData.weddingDate ||
     data.venue !== initialData.venue ||
     data.totalBudget !== initialData.totalBudget
@@ -328,7 +326,12 @@ export default function SettingsScreen() {
     setSaving(true);
 
     try {
-      const patch = buildWeddingSettingsPatch(submittedData, saveSnapshot);
+      // 커뮤니티를 닫으며(2026-11-21) 별명 칸을 뺐다. 화면에 없는 값은 보내지 않고 서버에 있는 별명을
+      // 그대로 둔다. 폼에 남은 값이 서버와 달라도 비거나 바뀐 별명이 저장에 실리지 않게 기준 값으로 맞춘다.
+      const patch = buildWeddingSettingsPatch(
+        { ...submittedData, communityNickname: saveSnapshot.communityNickname ?? "" },
+        saveSnapshot,
+      );
       if (!patch) {
         if (initialData) setData(initialData);
         return;
@@ -400,7 +403,7 @@ export default function SettingsScreen() {
       setData((current) => mergeWeddingSettingsDraftAfterSave(current, submittedData, savedSettings.data));
       setInitialData((current) => current === committedInitialData ? savedSettings.data : current);
       setSettingsSnapshot((current) => current === committedSnapshot ? savedSettings.snapshot : current);
-      if ("name" in patch.changes || "community_nickname" in patch.changes) {
+      if ("name" in patch.changes) {
         clearCommunityCaches();
       }
       if (!isWeddingSettingsDraftUnchanged(settingsDataRef.current, submittedData)) return;
@@ -805,26 +808,6 @@ export default function SettingsScreen() {
             <Text style={styles.fieldHint}>아모라, 파트너 채팅에서 사용돼요</Text>
           </View>
 
-          <View style={styles.divider} />
-
-          <View style={styles.field}>
-            <Text style={styles.label}>커뮤니티 별명</Text>
-            <TextInput
-              style={[
-                styles.textInput,
-                focusedField === "communityNickname" && styles.textInputFocused,
-              ]}
-              value={data?.communityNickname ?? ""}
-              onChangeText={(v) => updateField("communityNickname", v)}
-              placeholder="커뮤니티에서 사용할 별명"
-              placeholderTextColor={colors.paper.inkFaint}
-              maxLength={15}
-              onFocus={() => setFocusedField("communityNickname")}
-              onBlur={() => setFocusedField(null)}
-            />
-            <Text style={styles.fieldHint}>게시글, 댓글, 동기방에서 표시돼요</Text>
-          </View>
-
           {roleLabel !== null && (
             <>
               <View style={styles.divider} />
@@ -965,7 +948,6 @@ export default function SettingsScreen() {
             onPress={() => void Linking.openSettings()}
             right={<ExternalLink size={16} color={colors.textTertiary} />}
           />
-          <CommunityReplyPushPreferenceControl />
           <AmoraPushPreferenceControl />
           <TodayOnePreferenceControl />
           <AmoraCarePreferenceControl onAvailabilityChange={setCareControlAvailable} />
