@@ -111,8 +111,6 @@ export default function LiveLounge() {
 
   const checkConditions = !identity.isDemo && identity.onboardingCompleted;
   const conditions = useInvitationConditions(identity, checkConditions);
-  // 첫 대화를 저장하고 웨딩홀로 넘어가는 동안 첫 대화를 그대로 둔다(저장 직후 홈이 잠깐 비치지 않게).
-  const [leavingFirstChat, setLeavingFirstChat] = useState(false);
   const conditionsMissing = Boolean(checkConditions && conditions.data && conditions.data.missing.length > 0);
   const conditionsComplete = Boolean(checkConditions && conditions.data && conditions.data.missing.length === 0);
 
@@ -133,14 +131,22 @@ export default function LiveLounge() {
     if (reopenFirstChat) router.replace(liveRoute("home"));
   }
 
+  /**
+   * 조건을 저장했다. 저장한 조건으로 홈이 열린다(2026-12-05 파운더 결정, 원문 "홈으로 바꿔 줘". 앱 라운지도 저장 뒤
+   * 홈으로 간다). 다시 연 첫 대화였으면 주소의 표시도 지운다.
+   */
+  function finishFirstChat() {
+    if (reopenFirstChat) router.replace(liveRoute("home"));
+  }
+
   if (checkConditions) {
     if (!conditions.data && conditions.loading) return <LiveLoadingScreen footer={<LiveFooter />} />;
-    if (leavingFirstChat || (conditionsMissing && (reopenFirstChat || skippedFirstChat === false))) {
+    if (conditionsMissing && (reopenFirstChat || skippedFirstChat === false)) {
       return conditions.data ? (
         <LiveColumn>
           <LiveFirstChat
             conditions={conditions}
-            onLeaving={setLeavingFirstChat}
+            onSaved={finishFirstChat}
             onBack={rememberSkip}
             onLater={skipFirstChat}
           />
@@ -227,7 +233,8 @@ function LiveHome({ leadDecision }: { leadDecision?: InvitationLeadDecision }) {
 
 /**
  * 첫 대화(조건 묻기). 준비 단계·희망 달·지역·하객 수를 고르고 확정 단추(`FIRST_CHAT_COPY.confirm`)를 누르면
- * PATCH `/api/invitation/conditions` 로 저장하고 웨딩홀 비교로 간다. "고칠게요"는 고른 달·지역·하객 수를 비워
+ * PATCH `/api/invitation/conditions` 로 저장하고 홈으로 간다(2026-12-05 파운더 결정, 원문 "홈으로 바꿔 줘". 그 전에는
+ * 웨딩홀 비교로 갔는데 운영 웨딩홀 자료가 0곳이라 빈 화면이었다). "고칠게요"는 고른 달·지역·하객 수를 비워
  * 다시 고르게 한다. 고른 값은 누르기 전까지 어디에도 저장하지 않는다.
  *
  * 로그인한 사람의 첫 대화라 뒤로 가기는 로그아웃 화면(랜딩)이 아니라 홈으로 가고, "나중에 할게요"와 같이 건너뛴 것을
@@ -235,16 +242,16 @@ function LiveHome({ leadDecision }: { leadDecision?: InvitationLeadDecision }) {
  */
 function LiveFirstChat({
   conditions,
-  onLeaving,
+  onSaved,
   onBack,
   onLater,
 }: {
   conditions: InvitationConditionsState;
-  onLeaving: (leaving: boolean) => void;
+  /** 저장에 성공한 뒤. 저장한 조건으로 홈이 열린다. */
+  onSaved: () => void;
   onBack: () => void;
   onLater: () => void;
 }) {
-  const router = useRouter();
   const viewerName = useAuthStore((state) => state.profile?.name ?? null);
   const partnerName = useAuthStore((state) => state.partner?.name ?? null);
   const stored = conditions.data?.conditions ?? null;
@@ -290,7 +297,6 @@ function LiveFirstChat({
   async function confirm() {
     if (!ready || conditions.saving) return;
     setNotice({ tone: "status", text: FIRST_CHAT_INPUT_COPY.saving });
-    onLeaving(true);
     const result = await conditions.save({
       hopedYear: year,
       hopedMonth: month,
@@ -301,10 +307,10 @@ function LiveFirstChat({
     if (result.ok) {
       // 랜딩의 답은 이제 커플 조건으로 저장됐다. 이 브라우저에 따로 남기지 않는다.
       clearFirstMeetingAnswers();
-      router.push(liveRoute("compare"));
+      setNotice(null);
+      onSaved();
       return;
     }
-    onLeaving(false);
     setNotice({ tone: "error", text: CONDITIONS_SAVE_FAILED });
   }
 
