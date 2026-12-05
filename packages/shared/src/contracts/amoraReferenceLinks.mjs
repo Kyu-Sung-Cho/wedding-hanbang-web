@@ -45,9 +45,12 @@ export function readAmoraReferenceAt(text, index) {
     if ((first !== "h" && first !== "H") || /[\p{L}\p{N}_/\\@]/u.test(text[index - 1] ?? "")) return null;
     // 주소는 ASCII URL 문자에서 끝난다. 바로 붙은 한글 조사·전각 문장부호는 주소가 아니다.
     // 역슬래시·제어·서식 문자는 끊지 않고 남겨 아래 안전 검사가 주소 전체를 예전처럼 막게 한다.
-    const raw = text.slice(index).match(/^https:\/\/[^\s<>"`\[\]*]+/iu)?.[0]
-      ?.match(/^[A-Za-z0-9\-._~:/?#@!$&'()+,;=%\\\p{Cc}\p{Cf}]+/u)?.[0];
+    const candidate = text.slice(index).match(/^https:\/\/[^\s<>"`\[\]*]+/iu)?.[0];
+    const raw = candidate?.match(/^[A-Za-z0-9\-._~:/?#@!$&'()+,;=%\\\p{Cc}\p{Cf}]+/u)?.[0];
     if (!raw) return null;
+    // `/` 바로 뒤에 한글이 이어지면 조사가 아니라 한글 경로다(`…/wiki/웨딩홀`). 앞부분만 잘라 링크로 만들면
+    // 엉뚱한 쪽이 열리므로 링크로 만들지 않고 글자로 둔다(2026-12-05 독립 검토).
+    if (raw.length < candidate.length && raw.endsWith("/")) return null;
     let href = raw.replace(/[.,!?;:，。！？]+$/u, "");
     let excessClosing = 0;
     for (const char of href) {

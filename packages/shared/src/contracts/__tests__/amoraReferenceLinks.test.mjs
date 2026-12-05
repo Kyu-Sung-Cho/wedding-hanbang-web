@@ -118,6 +118,14 @@ test("bare addresses end at the first character that cannot appear in an ASCII U
   ]);
 });
 
+test("a bare address whose path continues in Korean after a slash stays text instead of opening a cut-off page", () => {
+  // 2026-12-05 독립 검토: `…/wiki/` 까지만 링크로 만들면 다른 쪽이 열린다. 한글 경로는 `[이름](주소)` 꼴로만 링크다.
+  for (const source of ["https://ko.wikipedia.org/wiki/웨딩홀", "참고: https://ko.wikipedia.org/wiki/결혼식 을 보세요"]) {
+    assert.ok(readAll(source).every((part) => part.type === "text"), source);
+  }
+  assert.deepEqual(readAll("[웨딩홀](https://ko.wikipedia.org/wiki/웨딩홀)").map((part) => part.type), ["link"]);
+});
+
 test("bare addresses the safety check rejects stay wholly inert instead of activating a shorter address", () => {
   for (const [source, address] of [
     ["https://example.com/some\\_page에서", "https://example.com/some\\_page"],
