@@ -783,7 +783,7 @@ test("the conversation places the greeting itself instead of waiting to be spoke
    두 안내가 동시에 뜨지 않는다
    ───────────────────────────────────────────── */
 
-test("the six-slide guide is reachable by hand and never auto-opens on first run", () => {
+test("the service guide is reachable by hand and never auto-opens on first run", () => {
   // 예전에는 import하는 파일이 0개라 아무도 열 수 없었다.
   assert.match(settingsSource, /import AppGuide from "@\/components\/AppGuide"/);
   assert.match(settingsSource, /title="서비스 안내 다시 보기"/);
@@ -798,6 +798,28 @@ test("the six-slide guide is reachable by hand and never auto-opens on first run
   // 첫 실행에 자동으로 뜨는 것은 코치마크 하나뿐이다.
   assert.doesNotMatch(loungeSource, /AppGuide/);
   assert.match(loungeSource, /<FirstRunCoachMarks onClose=\{handleFirstRunTutorialClose\} \/>/);
+});
+
+test("the service guide has no community slide and its slide count matches the slides it draws", () => {
+  // 2026-11-21 커뮤니티를 닫으며 「같은 시기 커플들과 정보 공유」 장을 뺐다. 장 수(SLIDE_COUNT)가 실제 장과
+  // 어긋나면 마지막 장 판정이 틀려 「다음」이 없는 장으로 넘기려 한다. 주석은 걷고 코드만 본다.
+  const code = appGuideSource
+    .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, " ")
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1 ");
+  assert.doesNotMatch(code, /CommunitySlide|커뮤니티|동기방|같은 시기 커플/u);
+
+  const idList = /const slideIds = \[([^\]]*)\];/u.exec(code);
+  assert.ok(idList, "slideIds 를 찾지 못했다");
+  const slideIds = [...idList[1].matchAll(/"([^"]+)"/gu)].map((match) => match[1]);
+  assert.deepEqual(slideIds, ["welcome", "home", "ai", "budget", "start"]);
+
+  const count = /const SLIDE_COUNT = (\d+);/u.exec(code);
+  assert.ok(count, "SLIDE_COUNT 를 찾지 못했다");
+  assert.equal(Number(count[1]), slideIds.length, "장 수가 실제 장과 다르다");
+
+  const drawn = [...code.matchAll(/\{index === (\d+) && /gu)].map((match) => Number(match[1]));
+  assert.deepEqual(drawn, slideIds.map((_, index) => index), "장마다 그리는 화면이 꼭 하나씩 있어야 한다");
 });
 
 

@@ -46,9 +46,11 @@ test("post and answer safety menus keep block and report as separate actions", (
   assert.match(sheet, /상대에게 차단[\s\S]*알림/);
 });
 
-test("the private block list is reachable from My and unblocks through explicit intent", () => {
-  assert.match(profile, /label="차단 관리"/);
-  assert.match(profile, /\/community\/blocked-users/);
+// 2026-11-21 커뮤니티를 닫으며 내 정보의 「차단 관리」 입구를 뺐다. 화면 파일은 남아 있고, 열리면 여전히
+// 분명한 뜻으로만 차단을 푼다.
+test("내 정보 no longer links to the block list, which still unblocks only through explicit intent", () => {
+  assert.doesNotMatch(profile, /차단 관리/);
+  assert.doesNotMatch(profile, /\/community\/blocked-users/);
   assert.match(blockedUsers, /apiFetchForExpectedUser\([\s\S]*"\/api\/community\/blocks"/);
   assert.match(blockedUsers, /blocked_user_id: blockedUserId/);
   assert.match(blockedUsers, /blocked: false/);

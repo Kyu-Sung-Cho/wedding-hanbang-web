@@ -204,7 +204,7 @@ export default function ProfileAvatarEditorSheet({ visible, ownerId, name, onClo
           <View style={styles.header}>
             <View style={styles.headerCopy}>
               <Text style={styles.title}>프로필 꾸미기</Text>
-              <Text style={styles.subtitle}>나와 연결된 상대에게 보여요. 커뮤니티 프로필은 별도로 관리해요.</Text>
+              <Text style={styles.subtitle}>나와 연결된 상대에게 보여요.</Text>
             </View>
             <Pressable onPress={close} disabled={saving} hitSlop={10} accessibilityRole="button" accessibilityLabel="프로필 꾸미기 닫기" style={styles.closeButton}>
               <X size={20} color={colors.taupe[500]} />

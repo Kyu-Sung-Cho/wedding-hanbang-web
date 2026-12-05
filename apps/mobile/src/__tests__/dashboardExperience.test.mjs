@@ -266,12 +266,16 @@ test("login returns through the shared onboarding gate before opening home", () 
   );
 });
 
-test("community prefetch waits until the home transition has finished", () => {
+// 2026-11-21 커뮤니티를 닫았다. 홈 전환이 끝난 뒤 커뮤니티 피드를 데우던 요청은 이제 아예 보내지 않는다
+// (웹 `/api/community/**` 는 503 community_disabled 를 돌려준다).
+test("the tabs layout no longer prefetches the closed community feed after login", () => {
   const tabsUrl = new URL("../../app/(tabs)/_layout.tsx", import.meta.url);
   const source = readFileSync(fileURLToPath(tabsUrl), "utf8");
+  // 주석은 걷는다 — 뺀 요청을 적은 주석이 빨간불을 만들면 안 된다.
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1 ");
 
-  assert.match(source, /InteractionManager\.runAfterInteractions/);
-  assert.match(source, /warmTask\.cancel\(\)/);
+  assert.doesNotMatch(code, /\/api\/community\//);
+  assert.doesNotMatch(code, /runAfterInteractions|warmCommunityFeed|warmTask/);
 });
 
 test("the documented mobile dev command resolves Expo from the direct dependency", () => {

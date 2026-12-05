@@ -61,11 +61,13 @@ test("mobile post detail and comments fail closed through server viewer policy",
   }
 });
 
-test("mobile profile reads private community counters through the authenticated API", () => {
-  assert.match(profileSource, /apiJson<[\s\S]*?>\("\/api\/community\/profile"\)/);
+// 2026-11-21 커뮤니티를 닫으며 내 정보의 활동 수(작성글·댓글·북마크·받은 추천)를 뺐다. 내 정보는 이제
+// 커뮤니티 API 도, 커뮤니티 표(예전에 북마크 수를 직접 세던 community_bookmarks 포함)도 읽지 않는다.
+test("mobile profile no longer reads community counters from the API or any community table", () => {
+  assert.doesNotMatch(profileSource, /\/api\/community\//);
   assert.doesNotMatch(
     profileSource,
-    /\.from\(["']community_profiles["']\)/,
+    /\.from\(["']community_[a-z_]+["']\)/,
   );
 });
 

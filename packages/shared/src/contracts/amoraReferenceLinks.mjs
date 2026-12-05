@@ -2,6 +2,7 @@
 const MAX_REFERENCE_LABEL_CHARS = 2048;
 const MAX_REFERENCE_DESTINATION_CHARS = 8192;
 const MAX_REFERENCE_SCAN_CHARS = 12000;
+const MAX_REFERENCE_LABEL_NESTING = 32;
 
 export function getSafeAmoraReferenceHref(raw) {
   if (typeof raw !== "string" || !raw || /[\s\\<>"`\u0000-\u001f\u007f\p{Cf}]/u.test(raw)
@@ -25,13 +26,31 @@ export function getSafeAmoraReferenceHref(raw) {
   } catch { return null; }
 }
 
+/** 여는 `[`와 짝인 `]`의 위치. 이스케이프한 괄호는 세지 않는다. 끝까지 짝이 없으면 -1, 탐색·중첩 한도를 넘으면 null. */
+function findReferenceLabelEnd(text, labelStart) {
+  const scanEnd = Math.min(text.length, labelStart + MAX_REFERENCE_SCAN_CHARS + 1);
+  let depth = 1;
+  for (let cursor = labelStart; cursor < scanEnd; cursor += 1) {
+    if (text[cursor] === "\\") cursor += 1;
+    else if (text[cursor] === "[" && ++depth > MAX_REFERENCE_LABEL_NESTING) return null;
+    else if (text[cursor] === "]" && --depth === 0) return cursor;
+  }
+  return scanEnd === text.length ? -1 : null;
+}
+
 /** 잘못된 링크와 이미지 구문은 한 덩어리의 원문으로 남겨 일부 주소만 활성화하지 않는다. */
 export function readAmoraReferenceAt(text, index) {
   const first = text[index];
   if (first !== "[" && !(first === "!" && text[index + 1] === "[")) {
     if ((first !== "h" && first !== "H") || /[\p{L}\p{N}_/\\@]/u.test(text[index - 1] ?? "")) return null;
-    const raw = text.slice(index).match(/^https:\/\/[^\s<>"`\[\]*]+/iu)?.[0];
+    // 주소는 ASCII URL 문자에서 끝난다. 바로 붙은 한글 조사·전각 문장부호는 주소가 아니다.
+    // 역슬래시·제어·서식 문자는 끊지 않고 남겨 아래 안전 검사가 주소 전체를 예전처럼 막게 한다.
+    const candidate = text.slice(index).match(/^https:\/\/[^\s<>"`\[\]*]+/iu)?.[0];
+    const raw = candidate?.match(/^[A-Za-z0-9\-._~:/?#@!$&'()+,;=%\\\p{Cc}\p{Cf}]+/u)?.[0];
     if (!raw) return null;
+    // `/` 바로 뒤에 한글이 이어지면 조사가 아니라 한글 경로다(`…/wiki/웨딩홀`). 앞부분만 잘라 링크로 만들면
+    // 엉뚱한 쪽이 열리므로 링크로 만들지 않고 글자로 둔다(2026-12-05 독립 검토).
+    if (raw.length < candidate.length && raw.endsWith("/")) return null;
     let href = raw.replace(/[.,!?;:，。！？]+$/u, "");
     let excessClosing = 0;
     for (const char of href) {
@@ -48,9 +67,16 @@ export function readAmoraReferenceAt(text, index) {
   const image = first === "!";
   const labelStart = index + (image ? 2 : 1);
   const inert = () => ({ type: "text", text: text.slice(index), length: text.length - index });
-  const labelOffset = text.slice(labelStart, labelStart + MAX_REFERENCE_SCAN_CHARS + 2).indexOf("](");
-  const labelEnd = labelOffset < 0 ? -1 : labelStart + labelOffset;
-  if (labelEnd < labelStart) return image || text.length - labelStart > MAX_REFERENCE_LABEL_CHARS ? inert() : null;
+  const matchedEnd = findReferenceLabelEnd(text, labelStart);
+  // `[참고]`·`[ ]`처럼 짝 `]` 뒤에 `(`가 없거나 짝이 없는 괄호는 글자다. 뒤의 정상 참조를 삼키지 않는다.
+  if (matchedEnd !== null && (matchedEnd < 0 ? !image : text[matchedEnd + 1] !== "(")) return null;
+  let labelEnd = matchedEnd ?? -1;
+  if (labelEnd < 0) {
+    // 짝 없는 이미지 구문과 한도를 넘는 이름은 예전처럼 첫 `](`까지를 한 덩어리로 막는다.
+    const labelOffset = text.slice(labelStart, labelStart + MAX_REFERENCE_SCAN_CHARS + 2).indexOf("](");
+    if (labelOffset < 0) return image || text.length - labelStart > MAX_REFERENCE_LABEL_CHARS ? inert() : null;
+    labelEnd = labelStart + labelOffset;
+  }
   const unsupportedLabel = labelEnd - labelStart > MAX_REFERENCE_LABEL_CHARS
     || /[\[\]\n]/u.test(text.slice(labelStart, labelEnd));
   let depth = 1;
