@@ -99,7 +99,7 @@ const homeTodayModule = compile("../components/invitation/HomeToday.tsx", {
 
 const ROWS = [
   { key: "conditions", number: "01", title: "조건", sub: "", state: "done", optional: false, off: false },
-  { key: "venue", number: "02", title: "웨딩홀 상담과 계약", sub: "조건에 맞는 홀부터 비교해요", state: "now", optional: false, off: false },
+  { key: "venue", number: "02", title: "웨딩홀 상담과 계약", sub: "홀을 둘러보고 상담을 잡아요", state: "now", optional: false, off: false },
   { key: "families", number: "04", title: "첫인사와 상견례", sub: "홀과 같이 진행해도 돼요", state: "next", optional: true, off: false },
 ];
 const SHARED_ACTION = { id: "action-a", title: "웨딩홀 투어 날짜 잡기", sub: "12월 20일까지", owner: { kind: "together" }, target: "journey" };

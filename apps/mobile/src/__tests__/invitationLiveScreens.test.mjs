@@ -383,12 +383,12 @@ test("the first-chat skip is kept per person and fails open to the home", async 
 
   const storage = memoryStorage();
   assert.equal(await hasSkippedFirstChat(storage, ownerA), false, "기록이 없으면 첫 대화를 보인다");
-  assert.equal(await rememberFirstChatSkip(storage, ownerA, Date.UTC(2026, 10, 17, 3)), true);
+  assert.equal(await rememberFirstChatSkip(storage, ownerA), true);
   assert.equal(await hasSkippedFirstChat(storage, ownerA), true);
   assert.equal(await hasSkippedFirstChat(storage, ownerA.toLowerCase()), true, "대소문자가 달라도 같은 사람이다");
   assert.equal(await hasSkippedFirstChat(storage, ownerB), false, "다른 사람이 건너뛴 기록을 이 사람에게 쓰지 않는다");
-  // 적는 값은 건너뛴 시각뿐이다.
-  assert.deepEqual([...storage.items.values()], ["2026-11-17T03:00:00.000Z"]);
+  // 적는 값은 넘긴 표시 "1" 뿐이다(웹과 같다. 처리방침 제8조 '청첩장 홈의 화면 기록', 2026-12-05 D-25).
+  assert.deepEqual([...storage.items.values()], ["1"]);
 
   // 저장소를 못 읽으면 홈을 연다(갇히는 쪽으로 실패하지 않는다). 누구인지 모를 때도 묻지 않는다.
   assert.equal(await hasSkippedFirstChat(memoryStorage({ failGet: true }), ownerA), true);

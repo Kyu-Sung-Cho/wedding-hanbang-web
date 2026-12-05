@@ -16,6 +16,8 @@ export interface AmoraPermissionFeatures {
   webSearch?: boolean;
   /** 맡은 일(갈래 4)이 지금 켜져 있는가 */
   agentTasks?: boolean;
+  /** 업체 문의 편지(웨딩홀 상담 문의)가 지금 열려 있는가. 열린 날에만 "문의 편지 확정하기" 줄이 생긴다 */
+  hallInquiry?: boolean;
 }
 
 export declare function buildAmoraPermissionTable(features?: AmoraPermissionFeatures): {

@@ -153,7 +153,7 @@ describe("웨딩 라운지 /lounge", () => {
     expect(buttonNamed(container, FIRST_CHAT_COPY.confirm).disabled).toBe(true);
   });
 
-  it("첫 대화: 고른 단계·달·지역·하객 수가 말풍선과 초안이 되고, 좋아요를 누르면 저장한 뒤 웨딩홀로 간다", async () => {
+  it("첫 대화: 고른 단계·달·지역·하객 수가 말풍선과 초안이 되고, 좋아요를 누르면 저장한 뒤 홈을 연다", async () => {
     const api = homeRoutes({
       "GET /api/invitation/conditions": json(MISSING_CONDITIONS),
       "PATCH /api/invitation/conditions": json(conditionsResponse()),
@@ -172,9 +172,11 @@ describe("웨딩 라운지 /lounge", () => {
     const body = api.last("PATCH", "/api/invitation/conditions")?.body as Record<string, unknown>;
     const kstYear = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric" }).format(new Date()));
     expect(body).toEqual({ hopedYear: kstYear + 1, hopedMonth: 5, region: "서울", guestCount: 200, startStage: "researching" });
-    expect(mocks.push).toHaveBeenCalledWith("/wedding/halls");
-    // 저장 직후 홈이 잠깐 비치지 않는다.
-    expect(container.querySelector('[data-invitation-screen="home"]')).toBeNull();
+    // 저장한 조건으로 홈이 열린다(2026-12-05 파운더 "홈으로 바꿔 줘"). 웨딩홀 비교로 보내지 않는다.
+    await flush();
+    expect(mocks.push).not.toHaveBeenCalledWith("/wedding/halls");
+    expect(container.querySelector('[data-invitation-screen="chat"]')).toBeNull();
+    expect(container.querySelector('[data-invitation-screen="home"]')).not.toBeNull();
   });
 
   it("첫 대화: 저장하지 못하면 다시 누르라고 말하고 첫 대화에 남는다. 고칠게요는 고른 답을 비운다", async () => {

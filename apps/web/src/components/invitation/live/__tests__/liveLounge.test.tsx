@@ -28,7 +28,7 @@ import { homeVoiceStorageKey, resetHomeVoiceMemoryForTest } from "../homeVoiceMe
 import LiveHomeToday from "../LiveHomeToday";
 import LiveLounge from "../LiveLounge";
 import { ACTIVITY, MISSING_CONDITIONS, conditionsResponse, hallsResponse, homeResponse, journeyResponse } from "./liveFixtures";
-import { apiError, buttonNamed, cleanup, clearWide, click, json, linkTo, mockApi, mockWide, render, text } from "./liveTestKit";
+import { apiError, buttonNamed, cleanup, clearWide, click, flush, json, linkTo, mockApi, mockWide, render, text } from "./liveTestKit";
 
 /**
  * 웨딩 라운지의 첫 대화에서 나가는 길과 사진 머리 아래 알림 자리(2026-11-17 파운더 디자인 아티팩트, 원문 "이 디자인
@@ -265,6 +265,26 @@ describe("첫 대화에서 나가는 길(이미 쓰던 커플이 갇히지 않�
     expect(container.querySelector('[data-invitation-screen="chat"]')).not.toBeNull();
     await click(buttonNamed(container, FIRST_CHAT_INPUT_COPY.later));
     expect(mocks.replace).toHaveBeenCalledWith("/wedding/lounge");
+  });
+
+  it("다시 연 첫 대화(?conditions=1)에서 좋아요를 누르면 저장하고 주소의 표시를 지워 홈을 연다(웨딩홀 비교로 가지 않는다)", async () => {
+    // 2026-12-05 파운더 결정(원문 "홈으로 바꿔 줘"): 저장 뒤 웨딩홀 비교 대신 홈이다. 앱 라운지도 저장 뒤 홈으로 간다.
+    window.localStorage.setItem("hanbang_invitation_first_chat_later:user-1", "1");
+    mocks.params = new URLSearchParams("conditions=1");
+    routes({
+      "GET /api/invitation/conditions": json(MISSING_CONDITIONS),
+      "PATCH /api/invitation/conditions": json(conditionsResponse()),
+    });
+    const { container } = await render(<LiveLounge />);
+    await click(buttonNamed(container, FIRST_CHAT_COPY.monthLabel(5)));
+    await click(buttonNamed(container, "서울"));
+    await click(buttonNamed(container, FIRST_CHAT_INPUT_COPY.guestChoiceLabel(200)));
+    await click(buttonNamed(container, FIRST_CHAT_COPY.confirm));
+    await flush();
+    expect(mocks.replace).toHaveBeenCalledWith("/wedding/lounge");
+    expect(mocks.push).not.toHaveBeenCalledWith("/wedding/halls");
+    expect(container.querySelector('[data-invitation-screen="chat"]')).toBeNull();
+    expect(container.querySelector('[data-invitation-screen="home"]')).not.toBeNull();
   });
 
   it("조건이 다 있으면 조건 묻기 줄이 없다", async () => {
@@ -645,7 +665,10 @@ describe("랜딩 첫 만남의 답을 이어 받는 첫 대화", () => {
       startStage: "researching",
     });
     expect(window.localStorage.getItem(FIRST_MEETING_STORAGE_KEY)).toBeNull();
-    expect(mocks.push).toHaveBeenCalledWith("/wedding/halls");
+    // 저장한 조건으로 홈이 열린다(2026-12-05 파운더 "홈으로 바꿔 줘"). 웨딩홀 비교로 보내지 않는다.
+    await flush();
+    expect(mocks.push).not.toHaveBeenCalledWith("/wedding/halls");
+    expect(container.querySelector('[data-invitation-screen="home"]')).not.toBeNull();
   });
 
   it("저장에 성공하면 서버가 돌려준 조건이 덜 채워져도 이 브라우저의 답을 지운다(조건이 다 찼을 때 지우기에 기대지 않는다)", async () => {
@@ -665,7 +688,7 @@ describe("랜딩 첫 만남의 답을 이어 받는 첫 대화", () => {
     await click(buttonNamed(container, "부산"));
     await click(buttonNamed(container, FIRST_CHAT_INPUT_COPY.guestChoiceLabel(200)));
     await click(buttonNamed(container, FIRST_CHAT_COPY.confirm));
-    expect(mocks.push).toHaveBeenCalledWith("/wedding/halls");
+    expect(mocks.push).not.toHaveBeenCalledWith("/wedding/halls");
     expect(window.localStorage.getItem(FIRST_MEETING_STORAGE_KEY)).toBeNull();
   });
 

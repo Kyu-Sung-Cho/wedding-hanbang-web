@@ -1,6 +1,6 @@
 // 허락 규칙 화면(설계 25장 3절). 웹 `/settings/amora-permissions` 와 같은 표(`@hanbang/shared/amora-permissions`)다.
 // 아모라가 알아서 하는 일, 물어보고 하는 일, 하지 않는 일을 보이고, 같은 화면에서 앱 알림·메일·오늘의 한 가지·기억을
-// 정한다. 인터넷 찾기(갈래 3)와 맡은 일(갈래 4)은 아직 없어 꺼진 채 넘긴다(오늘 쓸 수 없는 일을 쓰지 않는다).
+// 정한다. 인터넷 찾기(갈래 3), 맡은 일(갈래 4), 업체 문의 편지는 아직 없어 꺼진 채 넘긴다(오늘 쓸 수 없는 일을 쓰지 않는다).
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -14,7 +14,7 @@ import AmoraCarePreferenceControl from "@/components/settings/AmoraCarePreferenc
 import AmoraPushPreferenceControl from "@/components/settings/AmoraPushPreferenceControl";
 import TodayOnePreferenceControl from "@/components/settings/TodayOnePreferenceControl";
 
-const FEATURES = { webSearch: false, agentTasks: false } as const;
+const FEATURES = { webSearch: false, agentTasks: false, hallInquiry: false } as const;
 const SECTIONS = [
   { key: "auto", Icon: CircleCheck },
   { key: "ask", Icon: MessageSquareMore },

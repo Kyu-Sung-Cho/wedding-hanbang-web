@@ -25,7 +25,9 @@ export const FIRST_CHAT_INPUT_COPY = {
  */
 export const ASK_CONDITIONS_COPY = {
   title: "희망 시기와 지역 알려 주기",
-  sub: "알려 주시면 웨딩홀을 같은 기준으로 맞춰 볼게요.",
+  // 파운더 확정(12-05, D-12, 원문 "시안대로"): 시작 화면에서 승인한 약속(`START_COPY.body`)과 같은 말로 맞췄다.
+  // 운영 웨딩홀 자료가 0곳이라 웨딩홀을 맞춰 보겠다고 하지 않는다.
+  sub: "알려 주시면 두 분에게 맞는 준비 순서를 세워 드릴게요.",
 } as const;
 
 export const COMPARE_STATE_COPY = {
@@ -76,13 +78,18 @@ export function withToParticle(word: string): string {
   return `${trimmed}${needsEuro ? "으로" : "로"}`;
 }
 
+/** 일정 탭의 전체 일정 단추. 빈 화면 문장(`noneSub`)이 이 이름을 그대로 부른다. */
+const FULL_SCHEDULE_LABEL = "전체 일정 보기";
+
 export const CONSULTATION_STATE_COPY = {
   none: "아직 잡힌 상담이 없어요.",
-  noneSub: "업체 답장이 오면 날짜와 시간을 여기에 보여 드려요.",
+  // 파운더 확정(12-05, D-12, 원문 "시안대로"): 업체 문의 보내기와 답장은 아직 열지 않아 답장을 기다리게 하지 않는다.
+  // 빈 화면 바로 아래 단추(`fullSchedule`)가 두 분이 넣은 일정으로 간다.
+  noneSub: `두 분이 넣은 일정은 '${FULL_SCHEDULE_LABEL}'에서 볼 수 있어요.`,
   addToCalendar: "일정에 넣기",
   added: "일정에 넣었어요",
   loadFailed: "상담 일정을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.",
-  fullSchedule: "전체 일정 보기",
+  fullSchedule: FULL_SCHEDULE_LABEL,
 } as const;
 
 export const JOURNEY_STATE_COPY = {
