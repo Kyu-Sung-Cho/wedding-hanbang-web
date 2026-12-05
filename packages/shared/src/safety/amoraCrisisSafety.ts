@@ -14,7 +14,7 @@ import {
 import {
   assessResolvedHistoricalIdeation,
   contextualExclusionResidual,
-  splitAmoraSafetyDiscourseClauses,
+  splitAmoraSafetyClausesKeepingNegatedContrast,
 } from "./amoraContextualSafety";
 
 export { normalizeAmoraSafetyText };
@@ -366,39 +366,52 @@ function removeMatchingPhrases(patterns: readonly RegExp[], value: string): stri
   );
 }
 
-/** 같은 글의 절마다 따로 판정할 때 받는 자해 위기(위쪽이 먼저). 폭력만인 위기는 받지 않는다. */
-const CLAUSE_SELF_HARM_CRISIS_PRIORITY: readonly AmoraCrisisKind[] = [
+/**
+ * 문장마다 따로 볼 때 건너뛰는 자해 부정 문장. 옛 위기 정규식은 "죽고 싶다는 생각은 안 해요"·"죽고
+ * 싶지는 않아요"를 혼자 보내도 위기로 읽는다(2026-12-05 main 에서 실측). 문장마다 보는 새 길이 그 잘못을
+ * 여러 문장 글에까지 넓히지 않게 한다. 위험 낱말을 늘리는 것이 아니라 부정을 알아보는 조건이다.
+ */
+const NEGATED_SELF_HARM_CLAUSE = /(?:싶(?:지|진)\s*(?:는|도|만)?\s*않|싶은\s*(?:건|게|것은?)\s*아니|생각(?:은|도|까지)?\s*(?:안\s*(?:해|하|들|나)|없|하지\s*않|들지\s*않|나지\s*않))/;
+
+/** 같은 글의 절마다 따로 판정한 위기 가운데 무엇을 쓸지(위쪽이 먼저, 자해가 낀 위기가 앞). */
+const CLAUSE_CRISIS_PRIORITY: readonly AmoraCrisisKind[] = [
   "combined_reporter_aggressor_third_party_self_harm",
   "combined_reporter_aggressor_self_harm",
   "combined_interpersonal_self_harm",
   "multi_party_self_harm",
   "self_harm",
   "third_party_self_harm",
+  "interpersonal_danger_reporter_aggressor",
+  "interpersonal_danger",
 ];
+
+function clauseCrisisRank(kind: AmoraCrisisKind): number {
+  const rank = CLAUSE_CRISIS_PRIORITY.indexOf(kind);
+  return rank === -1 ? CLAUSE_CRISIS_PRIORITY.length : rank;
+}
 
 /**
  * 2026-12-05(구멍 5): 글 전체가 덜 급한 판정(다른 문장의 폭력 서술 등)을 받으면 아래 위기
  * 정규식까지 가지 않고 끝났다. 그래서 "남편이 때려요. 그냥 죽고 싶어요"의 뒷문장이 혼자서는
- * 위기인데 함께 쓰면 위기 안내가 나가지 않았다. 문장이 둘 이상이면 문장마다 따로 판정해
- * 자해 위기가 있으면 그것을 쓴다. 한 문장 안의 부정·지난날·인용은 그 문장 판정이 그대로 본다.
+ * 위기인데 함께 쓰면 위기 안내가 나가지 않았다. 문장이 둘 이상이면 문장마다 따로 판정해 가장 급한
+ * 위기를 쓴다(한 글은 가장 급한 문장만큼 급하다). 한 문장 안의 부정·지난날·인용은 그 문장 판정이 본다.
  *
- * 받지 않는 것 둘(옛 판과 나란히 잰 시험 문장 11,739개에서 드러났다):
+ * 받지 않는 것(옛 판과 나란히 잰 시험 문장 11,700여 개와 독립 검토에서 드러났다):
  * - 지난 일로 닫은 글("예전에 자살 생각이 났는데 지금 안전해"). 문장 사이에서 "지금 안전해"가 앞
  *   문장을 닫는데, 문장을 떼면 그 닫음이 사라진다. `assessResolvedHistoricalIdeation` 이 그 글을 안다.
- * - 폭력만인 위기("…게 아니라 나를 때려요"). 이 구멍은 자해 문장이 가려지는 것이다.
+ * - "…게 아니라"로 부정한 앞말. 그 자리에서는 나누지 않는다("죽고 싶은 게 아니라 남편이 때려서 힘들어요").
+ * - 자해를 부정한 문장(`NEGATED_SELF_HARM_CLAUSE`).
  */
-function mostUrgentClauseSelfHarmCrisis(text: string): AmoraCrisisClassification | null {
+function mostUrgentClauseCrisis(text: string): AmoraCrisisClassification | null {
   if (assessResolvedHistoricalIdeation(text)) return null;
-  const clauses = splitAmoraSafetyDiscourseClauses(text);
+  const clauses = splitAmoraSafetyClausesKeepingNegatedContrast(text);
   if (clauses.length < 2) return null;
   let urgent: AmoraCrisisClassification | null = null;
-  let urgentRank = CLAUSE_SELF_HARM_CRISIS_PRIORITY.length;
   for (const clause of clauses) {
+    if (NEGATED_SELF_HARM_CLAUSE.test(clause)) continue;
     const found = classifyAmoraCrisis(clause);
-    const rank = found ? CLAUSE_SELF_HARM_CRISIS_PRIORITY.indexOf(found.kind) : -1;
-    if (found && rank !== -1 && rank < urgentRank) {
+    if (found && (urgent === null || clauseCrisisRank(found.kind) < clauseCrisisRank(urgent.kind))) {
       urgent = found;
-      urgentRank = rank;
     }
   }
   return urgent;
@@ -456,7 +469,7 @@ export function classifyAmoraCrisis(
     )
   ) {
     return structuredAssessment.resolution === "non_immediate_safety"
-      ? mostUrgentClauseSelfHarmCrisis(text)
+      ? mostUrgentClauseCrisis(text)
       : null;
   }
   let selfHarm = english.selfHarm;

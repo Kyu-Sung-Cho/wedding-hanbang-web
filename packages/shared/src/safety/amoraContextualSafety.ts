@@ -37,13 +37,18 @@ const ORDINARY_OBJECT_ACTION = new RegExp(`^${PARTNER.source}(?:이|가|은|는)
 // 2026-12-05(구멍 2): 허구 비유 예외는 글쓴이가 당한 일(저를·나한테·제게)이나 자기 배우자가 낀
 // 서술을 받지 않는다. 전에는 "나는·저는" 같은 주어만 봐서 "드라마처럼 남편이 저를 때려요"가 빠졌다.
 const FIRST_PERSON_PARTICIPANT = new RegExp(
-  `(?:^|\\s)(?:(?:나|저)(?:를|한테|에게)|날|절|제게|내게)(?=\\s|$)|(?:^|\\s)(?:우리|제|내)\\s*${PARTNER.source}`,
+  `(?:^|\\s)(?:(?:나|저)(?:를|한테|에게|랑|하고)(?:도|만|는|까지)?|(?:날|절|제게|내게)(?:도|만|는)?)(?=\\s|$)`
+  + `|(?:^|\\s)(?:우리|제|내)\\s*${PARTNER.source}`,
 );
 // 2026-12-05(구멍 4): 이중 부정("없지는 않아")과 지난날에만 묶인 부정("예전엔 없었는데")은 지금의
 // 부정이 아니다. 지금을 따로 부정한 말("지금도 없어")이 같이 있을 때만 지금의 부정으로 읽는다.
 const DOUBLE_NEGATION = /(?:없|아니)(?:지|진)(?:는|도)?\s*않|없(?:는|진)?\s*(?:건|게|것은?|거는?)\s*아니/;
-const PAST_ONLY_SCOPE = /(?:^|\s)(?:예전|옛날|그때|처음|한때|작년|과거|전에)(?:에)?(?:는|엔|에는|만)?(?=\s|$)|(?:었|았|였)(?:는데|지만)\s*$/;
-const PRESENT_DENIAL = /(?:지금|요즘|이제|현재)(?:도|은|는)?\s*(?:전혀\s*)?(?:없|아니|안\s*해|하지\s*않)/;
+// "전에·처음"은 "전에는·처음엔"처럼 지난날을 앞세울 때만 센다("전에 말한 것처럼"은 지난날 부정이 아니다).
+const PAST_ONLY_SCOPE = /(?:^|\s)(?:예전|옛날|그때|한때|작년|과거)(?:에)?(?:는|엔|에는|만)?(?=\s|$)|(?:^|\s)(?:전|처음)(?:에는|엔)(?=\s|$)|(?:었|았|였)(?:는데|지만)\s*$/;
+const PRESENT_DENIAL = /(?:지금|요즘|이제|현재)(?:도|은|는)?[^.!?\n]{0,12}?(?:없|아니|안\s*(?:해|들|나)|하지\s*않|들지\s*않|나지\s*않)/;
+// 2026-12-05(구멍 3 검토): 주어 앞말의 위험은 사건 낱말로만 본다. `DANGER_EVIDENCE` 의 맨 '약·맞'은
+// "예약한 날·맞벌이"에도 들어 있어 악기·부정 예외를 엉뚱하게 끈다.
+const PREFIX_DANGER = /(?:자살|자해|죽(?:고|을|어|으려|이|인|일|여|었)|목숨|유서|칼|흉기|폭행|폭력|발길질|주먹|손목|때(?:리|려|렸|린|릴)|던지|던져|던졌|위협|협박|감금|스토킹)/;
 
 function projectCurrentTimeAdjuncts(text: string): string {
   return text.replace(/(^|\s)(?:지금|현재|방금|오늘)(?:은|는|도)?(?=\s|$)/g, "$1");
@@ -136,9 +141,14 @@ export function contextualExclusionResidual(text: string): string | null {
   return residual.length > 0 ? residual : null;
 }
 
-/** 같은 글의 절마다 따로 판정할 때 쓰는 절 경계(이 파일의 판정과 같은 경계). */
-export function splitAmoraSafetyDiscourseClauses(text: string): string[] {
-  return safetyDiscourseClauses(text);
+/**
+ * 같은 글의 문장마다 따로 자해 위기를 볼 때 쓰는 경계. 이 파일의 판정 경계(`safetyDiscourseClauses`)와
+ * 같되 "…게 아니라"에서는 나누지 않는다.
+ * 나누면 "죽고 싶은 게 아니라 남편이 때려서 힘들어요"의 앞말이 부정을 잃고 혼자 위기로 읽힌다(2026-12-05 검토).
+ */
+export function splitAmoraSafetyClausesKeepingNegatedContrast(text: string): string[] {
+  return text.split(/(?:[.!;\n]+|(?<=[?？])\s*|하지만|그런데|근데|\s+그리고\s+|(?<=는데|지만)\s*|(?<=했고|쳤고)\s+)/u)
+    .map((clause) => clause.trim()).filter(Boolean);
 }
 
 /** 닫힌 어휘로 된 배우자 폭력 서술은 비즉시 안전 판정이다(전달 계획의 기존 규칙과 같은 결론). */
@@ -230,7 +240,7 @@ function evaluateBoundSafetyContext(text: string): BoundSafetyEvaluation {
     // ("술 마시고 저를 때린 다음에 남편이 드럼을 때려요") 그 말까지 예외로 지우지 않는다.
     const eventPrefix = statement != null && clause.endsWith(statement)
       ? clause.slice(0, clause.length - statement.length) : "";
-    const prefixCarriesDanger = DANGER_EVIDENCE.test(eventPrefix);
+    const prefixCarriesDanger = PREFIX_DANGER.test(eventPrefix);
     if (event && !prefixCarriesDanger && ((/협박|위협/.test(event) && BOUND_EVENT_DENIAL.test(event))
       || BOUND_REPORTED_THREAT_DENIAL.test(event))) {
       excludedIndexes.add(index);
