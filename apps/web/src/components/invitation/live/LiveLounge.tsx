@@ -226,7 +226,7 @@ function LiveHome({ leadDecision }: { leadDecision?: InvitationLeadDecision }) {
 }
 
 /**
- * 첫 대화(조건 묻기). 준비 단계·희망 달·지역·하객 수를 고르고 "좋아요, 홀 찾아 주세요"를 누르면
+ * 첫 대화(조건 묻기). 준비 단계·희망 달·지역·하객 수를 고르고 확정 단추(`FIRST_CHAT_COPY.confirm`)를 누르면
  * PATCH `/api/invitation/conditions` 로 저장하고 웨딩홀 비교로 간다. "고칠게요"는 고른 달·지역·하객 수를 비워
  * 다시 고르게 한다. 고른 값은 누르기 전까지 어디에도 저장하지 않는다.
  *

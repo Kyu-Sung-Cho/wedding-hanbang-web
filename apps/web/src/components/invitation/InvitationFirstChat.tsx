@@ -47,7 +47,7 @@ type InvitationFirstChatProps = {
   backHref?: string;
   /** 뒤로 가기를 누르면 이동하기 전에 할 일(실제 커플: 건너뛴 것을 기억한다). */
   onBack?: () => void;
-  /** 있으면 "좋아요, 홀 찾아 주세요"가 이 일을 하고, 없으면 홈으로 가는 링크다. */
+  /** 있으면 확정 단추(`FIRST_CHAT_COPY.confirm`)가 이 일을 하고, 없으면 홈으로 가는 링크다. */
   onConfirm?: () => void;
   onEdit?: () => void;
   /**

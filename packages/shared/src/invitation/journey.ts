@@ -28,7 +28,9 @@ export const JOURNEY_STAGES: readonly { key: JourneyStageKey; title: string; hin
   // 아직 끝내지 않은 커플에게 보일 문장이라 아티팩트의 다른 설명과 같은 말투로 새로 썼다.
   { key: "conditions", title: "조건 알려주기", hint: "시기와 지역, 하객 수를 알려 주세요", optional: false },
   { key: "partner", title: "파트너와 함께하기", hint: "초대 코드로 함께 준비할 수 있어요", optional: false },
-  { key: "venue", title: "웨딩홀 상담과 계약", hint: "조건에 맞는 홀부터 비교해요", optional: false },
+  // 웨딩홀 설명은 파운더 확정(12-05, D-12, 원문 "시안대로")으로 아티팩트의 "조건에 맞는 홀부터 비교해요" 대신 두 분이
+  // 하는 일을 말한다. 운영 웨딩홀 자료가 0곳이라 비교를 약속하지 않는다.
+  { key: "venue", title: "웨딩홀 상담과 계약", hint: "홀을 둘러보고 상담을 잡아요", optional: false },
   { key: "families", title: "첫인사와 상견례", hint: "홀과 같이 진행해도 돼요", optional: true },
   { key: "styling", title: "촬영, 드레스, 메이크업", hint: "홀이 정해지면 일정을 맞춰요", optional: false },
   { key: "guests", title: "하객과 청첩장", hint: "보증 인원 마감과 이어져요", optional: false },

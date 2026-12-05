@@ -36,7 +36,7 @@ export type FirstChatLive = {
   onMonth: (month: number) => void;
   onRegion: (region: string) => void;
   onGuests: (guests: number) => void;
-  /** "좋아요, 홀 찾아 주세요". 저장은 부모가 한다. */
+  /** 확정 단추(`FIRST_CHAT_COPY.confirm`). 저장은 부모가 한다. */
   onConfirm: () => void;
   canConfirm: boolean;
   saving: boolean;

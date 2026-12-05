@@ -10,7 +10,7 @@ const source = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 test("앱 화면은 공용 표를 꺼진 기능 그대로 쓰고, 같은 화면에서 알림과 기억을 정한다", () => {
   const screen = source("../../app/settings/amora-permissions.tsx");
   assert.match(screen, /from "@hanbang\/shared\/amora-permissions"/);
-  assert.match(screen, /const FEATURES = \{ webSearch: false, agentTasks: false \} as const;/);
+  assert.match(screen, /const FEATURES = \{ webSearch: false, agentTasks: false, hallInquiry: false \} as const;/);
   assert.match(screen, /buildAmoraPermissionTable\(FEATURES\)/);
   for (const control of ["<AmoraPushPreferenceControl />", "<TodayOnePreferenceControl />", "<AmoraCarePreferenceControl />"]) {
     assert.ok(screen.includes(control), control);
