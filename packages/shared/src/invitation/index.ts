@@ -4,6 +4,7 @@
  */
 export * from "./copy";
 export * from "./copyStates";
+export * from "./vendorReply";
 export * from "./types";
 export * from "./invitationFacts";
 export * from "./journey";
